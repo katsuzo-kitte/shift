@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a1220">
 <title>シフト希望の提出</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="シフト希望">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap">
@@ -376,6 +383,16 @@
   .date { width: 50px; height: 52px; }
   .date .n { font-size: 21px; }
   .slot { height: 46px; font-size: 16.5px; min-width: 142px; }
+
+  /* ---------- アプリとして追加 ---------- */
+  .install { display: flex; align-items: center; gap: 14px; padding: 14px 14px 14px 16px; margin-top: 18px; }
+  .install img { flex: none; width: 44px; height: 44px; border-radius: 12px; }
+  .install .t { flex: 1; min-width: 0; }
+  .install strong { display: block; font-size: 14.5px; }
+  .install span { display: block; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+  .install .btn { flex: none; height: 40px; padding: 0 14px; font-size: 14px; border-radius: 12px; }
+  .install .x { flex: none; width: 30px; height: 30px; border: 0; background: none; color: var(--muted); font-size: 18px; padding: 0; }
+  @media (display-mode: standalone) { .top { padding-top: calc(30px + env(safe-area-inset-top)); } }
 </style>
 </head>
 <body>
@@ -440,6 +457,12 @@
           <div class="card days" id="days"></div>
           <div class="quick" style="margin-top:10px"><button class="qbtn clear" type="button" id="btnClearAll">すべてクリア</button></div>
           <p class="legend">F は通し、L はラスト（閉店）までです。</p>
+          <div class="card install" id="installCard" hidden>
+  <img src="icon-192.png" alt="">
+  <div class="t"><strong>ホーム画面に追加</strong><span id="installText">アプリのようにワンタップで開けます</span></div>
+  <button class="btn btn-primary" id="btnInstall" type="button" hidden>追加</button>
+  <button class="x" id="btnInstallClose" type="button" aria-label="閉じる">×</button>
+</div>
         </div>
       </div>
     </div>
@@ -491,6 +514,7 @@
         <button class="btn btn-ghost btn-block" id="btnAgain" type="button">内容を見直す・出し直す</button>
       </div>
       <p class="hint">このページは閉じて大丈夫です。</p>
+      <div id="installSlotDone" style="max-width:420px;margin:0 auto;text-align:left"></div>
     </div>
   </div>
 </div>
@@ -1254,6 +1278,37 @@
     if (e.key !== "Escape") return;
     if (!$("dlg").hidden) closeDialog("cancel"); else if (!$("ed").hidden) closeEditor(); else if (!$("sheet").hidden) closeSheet();
   });
+  // ================= アプリとして追加（PWA） =================
+  (function () {
+    try { if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(function () {}); } catch (e) {}
+    var LS_INSTALL = "shift-request-install-closed";
+    var standalone = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
+    var ua = navigator.userAgent || "";
+    var isIOS = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && "ontouchend" in document);
+    var deferred = null;
+    var card = $("installCard");
+    function closed() { return ls(LS_INSTALL) === "1"; }
+    function showCard() {
+      if (standalone || closed()) return;
+      if (deferred) { $("btnInstall").hidden = false; $("installText").textContent = "アプリのようにワンタップで開けます"; }
+      else if (isIOS) { $("btnInstall").hidden = true; $("installText").textContent = "Safariの共有ボタン（□↑）→「ホーム画面に追加」"; }
+      else return;
+      card.hidden = false;
+    }
+    window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); deferred = e; showCard(); });
+    window.addEventListener("appinstalled", function () { card.hidden = true; deferred = null; ls(LS_INSTALL, "1"); });
+    $("btnInstall").addEventListener("click", function () {
+      if (!deferred) return;
+      deferred.prompt();
+      deferred.userChoice.then(function (r) { if (r && r.outcome === "accepted") card.hidden = true; deferred = null; }).catch(function () {});
+    });
+    $("btnInstallClose").addEventListener("click", function () { card.hidden = true; ls(LS_INSTALL, "1"); });
+    // 提出完了画面にも同じカードを出す
+    $("btnSubmit").addEventListener("click", function () { setTimeout(function () { if (!card.hidden) $("installSlotDone").appendChild(card); }, 0); });
+    $("btnAgain").addEventListener("click", function () { var slot = document.querySelector("#plan"); if (slot && card.parentNode !== slot) slot.appendChild(card); });
+    showCard();
+  })();
+
   boot();
 })();
 </script>
