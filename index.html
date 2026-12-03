@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap">
 <script>
   // ▼▼▼ ここに GAS をデプロイしたときの「ウェブアプリのURL」（…/exec）を貼り付けてください ▼▼▼
-  const API_URL = "https://script.google.com/macros/s/AKfycbzgcS66Lz59QSEHvLJrDt7m2BhQYkd72vz12tOH_W1vg1-_jQRQbwK-yr8NG4RTyUCV/exec";
+  const API_URL = "https://script.google.com/macros/s/AKfycbydyX89PGVK7fv3A4VI0nnq_IhD3q9o5_vH9AfWWjiwRGzspMsgw9aJwRRpjcsDur2u/exec";
   // ▲▲▲▲▲▲
 </script>
 <style>
@@ -363,6 +363,19 @@
 
   /* 名前シート */
   .opt.cur .no { background: var(--grad); }
+
+  /* ---------- 一覧をゆったり（見やすさ優先） ---------- */
+  .clist { padding: 4px 22px; }
+  .crow { padding: 20px 0; gap: 14px; }
+  .crow .cd { width: 92px; flex: none; font-size: 17.5px; white-space: nowrap; }
+  .crow .ct { font-size: 17.5px; white-space: nowrap; min-width: 0; }
+  .crow .ct small { font-size: 13px; margin-left: 4px; }
+  @media (max-width: 360px) { .crow .ct { font-size: 16px; } .crow .ct small { display: block; margin: 0; } }
+  .crow .cd::before { width: 7px; height: 7px; }
+  .day { min-height: 76px; padding: 12px 16px 12px 14px; }
+  .date { width: 50px; height: 52px; }
+  .date .n { font-size: 21px; }
+  .slot { height: 46px; font-size: 16.5px; min-width: 142px; }
 </style>
 </head>
 <body>
@@ -553,6 +566,7 @@
   var PREVIEW = params.get("preview") === "1";
   var LS_STAFF = "shift-request-staff-no";
   var LS_LAST = "shift-request-last-times";
+  var LS_SESSION = "shift-request-session";
 
   var DATA = null;
   var S = { staffNo: null, staffLabel: "", noShift: false, rows: {}, opt: null, last: null, ed: null, undo: null, idToken: null, email: "", registering: false, sending: false, loadToken: 0 };
@@ -663,7 +677,7 @@
       buildDays(); buildStaffList("");
       $("loading").hidden = true; $("main").hidden = false;
       refresh();
-      if (DATA.auth) { showLogin(); loadGsi(); return; }
+      if (DATA.auth) { tryResume(); return; }
       $("bar").hidden = false;
       var saved = parseInt(ls(LS_STAFF), 10);
       var hit = DATA.staff.filter(function (s) { return s.no === saved; })[0];
@@ -976,7 +990,7 @@
     note("info", "これまでの提出内容を確認しています…");
     $("btnNext").disabled = true;
     var req = DATA.auth
-      ? request("POST", "action=current", { action: "current", idToken: S.idToken })
+      ? request("POST", "action=current", authFields({ action: "current" }))
       : request("GET", "action=current&no=" + encodeURIComponent(no));
     req.then(function (res) {
       if (token !== S.loadToken) return;
@@ -1009,6 +1023,40 @@
   }
 
   // ================= Googleログイン =================
+  // 送信に付ける本人確認：保存済みの合言葉があればそれ、無ければ Google のログイン結果
+  function authFields(o) {
+    o = o || {};
+    var sess = ls(LS_SESSION);
+    if (sess) o.sessionToken = sess; else o.idToken = S.idToken;
+    return o;
+  }
+  // 保存済みのログインで自動的に入る（毎回ログインしなくてよい）
+  function tryResume() {
+    var sess = ls(LS_SESSION);
+    if (!sess) { showLogin(); loadGsi(); return; }
+    $("authCard").hidden = true; $("statusNote").innerHTML = "";
+    note("info", "ログインしています…");
+    request("POST", "action=me", { action: "me", sessionToken: sess }).then(function (res) {
+      if (!res.ok) { ls(LS_SESSION, null); $("statusNote").innerHTML = ""; showLogin(); loadGsi(); return; }
+      afterMe(res);
+    }).catch(function () {
+      $("statusNote").innerHTML = "";
+      showLogin("通信できませんでした。電波の良い場所でページを開き直してください。");
+    });
+  }
+  function afterMe(res) {
+    var prevEmail = S.email, prevNo = S.staffNo;
+    S.email = res.email;
+    if (!res.registered) {
+      showLogin("ログインしました（" + res.email + "）。\n最初に、あなたの名前を選んで登録してください。");
+      $("gsiBtn").innerHTML = "";
+      $("gsiBtn").appendChild(h("button", { class: "btn btn-primary", type: "button", text: "名前を選んで登録する", onclick: openRegister }));
+      openRegister();
+      return;
+    }
+    if (prevEmail === res.email && prevNo === res.staff.no) { showForm(); return; }
+    showForm(); selectStaff(res.staff);
+  }
   function showLogin(text) {
     $("authCard").hidden = false; $("btnWho").hidden = true; $("acctRow").hidden = true;
     $("formArea").hidden = true; $("bar").hidden = true; $("statusNote").innerHTML = "";
@@ -1037,25 +1085,18 @@
     google.accounts.id.prompt();
   }
   function relogin() {
-    if (window.__DEMO_GSI) { window.__DEMO_GSI.prompt(onCredential); return; }
-    if (window.google && google.accounts && google.accounts.id) google.accounts.id.prompt();
+    show("viewInput");
+    $("gsiBtn").innerHTML = "";
+    showLogin("ログインの有効期限が切れました。もう一度Googleでログインしてください。\n入力した内容は残っています。");
+    loadGsi();
   }
   function onCredential(cred) {
-    var prevEmail = S.email, prevNo = S.staffNo;
     S.idToken = cred;
     $("authText").textContent = "確認しています…";
     request("POST", "action=me", { action: "me", idToken: cred }).then(function (res) {
       if (!res.ok) { S.idToken = null; showLogin(res.message || "ログインできませんでした。"); return; }
-      S.email = res.email;
-      if (!res.registered) {
-        showLogin("ログインしました（" + res.email + "）。\n最初に、あなたの名前を選んで登録してください。");
-        $("gsiBtn").innerHTML = "";
-        $("gsiBtn").appendChild(h("button", { class: "btn btn-primary", type: "button", text: "名前を選んで登録する", onclick: openRegister }));
-        openRegister();
-        return;
-      }
-      if (prevEmail === res.email && prevNo === res.staff.no) { showForm(); return; }
-      showForm(); selectStaff(res.staff);
+      if (res.sessionToken) ls(LS_SESSION, res.sessionToken);
+      afterMe(res);
     }).catch(function (err) {
       S.idToken = null;
       showLogin("通信できませんでした。もう一度ログインしてください。(" + (err && err.message ? err.message : err) + ")");
@@ -1064,7 +1105,7 @@
   function openRegister() { S.registering = true; openSheet(); }
   function confirmRegister(s) {
     dialog("この名前で登録しますか？", s.label + "\n" + S.email + "\n\n一度登録すると、自分では変更できません。", "登録する", function () {
-      request("POST", "action=register", { action: "register", idToken: S.idToken, staffNo: s.no }).then(function (res) {
+      request("POST", "action=register", authFields({ action: "register", staffNo: s.no })).then(function (res) {
         if (!res.ok) {
           if (res.code === "auth") { authExpired(); return; }
           if (res.code === "taken") s.taken = true;
@@ -1077,10 +1118,13 @@
     }, "選び直す", openRegister);
   }
   function authExpired(onSubmit) {
-    dialog("もう一度ログインしてください", "ログインの有効期限が切れました。" + (onSubmit ? "\nログインし直したあと、もう一度「確定・提出」を押してください（入力した内容は残っています）。" : ""), "ログインする", relogin);
+    ls(LS_SESSION, null);
+    dialog("もう一度ログインしてください", "ログインの有効期限が切れました。" + (onSubmit ? "\nログインし直したあと、もう一度「確認へ進む」→「確定・提出」を押してください（入力した内容は残っています）。" : ""), "ログインする", relogin);
   }
   function logout() {
     try { if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect(); } catch (e) {}
+    var sess = ls(LS_SESSION);
+    if (sess) { request("POST", "action=logout", { action: "logout", sessionToken: sess }).catch(function () {}); ls(LS_SESSION, null); }
     S.idToken = null; S.email = ""; S.staffNo = null; S.staffLabel = ""; S.loadToken++;
     $("btnWho").classList.add("empty"); $("whoName").textContent = "名前を選んでください"; $("whoAvatar").textContent = "?";
     DATA.dates.forEach(function (d) { S.rows[d.row] = { on: false, start: "", end: "" }; });
@@ -1172,7 +1216,7 @@
       shifts["row_" + d.row] = r.on ? { start: r.start, end: r.start === "F" ? "" : r.end } : { start: "", end: "" };
     });
     setSending(true);
-    request("POST", "action=submit", { action: "submit", idToken: S.idToken, staffNo: S.staffNo, staffLabel: S.staffLabel, noShift: S.noShift, shifts: shifts })
+    request("POST", "action=submit", authFields({ action: "submit", staffNo: S.staffNo, staffLabel: S.staffLabel, noShift: S.noShift, shifts: shifts }))
       .then(function (res) {
         setSending(false);
         if (res && res.ok) { $("doneMsg").textContent = res.message; show("viewDone"); }
