@@ -1369,8 +1369,14 @@
     $("btnAdmin").hidden = !res.isAdmin;
     if (res.isAdmin && params.get("admin") === "1" && !S.adminOpened) { S.adminOpened = true; setTimeout(openAdmin, 0); }
     if (!res.registered) {
-      showLogin("ログインしました（" + res.email + "）。\n最初に、あなたの名前を選んで登録してください。");
       $("gsiBtn").innerHTML = "";
+      if (res.isAdmin) {
+        // 店長ページを見られるアカウント（店舗用など）：登録画面は自動で開かない
+        showLogin("店長用のアカウントでログインしています（" + res.email + "）。\n上の「店長用：提出状況を見る」から提出状況を確認できます。");
+        $("gsiBtn").appendChild(h("button", { class: "linkbtn", type: "button", text: "別のアカウントでログイン", onclick: logout }));
+        return;
+      }
+      showLogin("ログインしました（" + res.email + "）。\n最初に、あなたの名前を選んで登録してください。");
       $("gsiBtn").appendChild(h("button", { class: "btn btn-primary", type: "button", text: "名前を選んで登録する", onclick: openRegister }));
       openRegister();
       return;
@@ -1467,6 +1473,7 @@
     var sess = ls(LS_SESSION);
     if (sess) { request("POST", "action=logout", { action: "logout", sessionToken: sess }).catch(function () {}); ls(LS_SESSION, null); }
     S.idToken = null; S.email = ""; S.staffNo = null; S.staffLabel = ""; S.loadToken++;
+    $("btnAdmin").hidden = true; $("lwLinkCard").hidden = true;
     $("btnWho").classList.add("empty"); $("whoName").textContent = "名前を選んでください"; $("whoAvatar").textContent = "?";
     DATA.dates.forEach(function (d) { S.rows[d.row] = { on: false, start: "", end: "" }; });
     renderAllDays(); setNone(false);
