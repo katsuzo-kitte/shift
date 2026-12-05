@@ -44,6 +44,8 @@
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; }
+  html { word-break: auto-phrase; line-break: strict; }
+  p, h1, h2, h3, h4, li, small, span, div, button, label { text-wrap: pretty; }
   body { font-family: var(--font); background: var(--bg); color: var(--ink); font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
   button, input, select { font: inherit; color: inherit; }
   button { cursor: pointer; }
@@ -257,7 +259,9 @@
   .dialog-box h3 { margin: 0 0 8px; font-size: 17px; }
   .dialog-box p { margin: 0; color: var(--ink-2); font-size: 14px; white-space: pre-line; line-height: 1.65; max-height: 45vh; overflow-y: auto; }
   .dialog-actions { display: flex; gap: 8px; margin-top: 18px; }
-  .dialog-actions .btn { flex: 1; height: 46px; font-size: 15px; box-shadow: none; }
+  .dialog-actions { flex-wrap: wrap; }
+  .tag, .chip, .qbtn, .pill, .slot, .stat-l, .adm-row .st { white-space: nowrap; }
+  .dialog-actions .btn { flex: 1 1 auto; min-width: 0; height: auto; min-height: 46px; padding: 8px 14px; font-size: 15px; box-shadow: none; white-space: nowrap; }
 
   @media (min-width: 600px) { .top { padding-top: 44px; } .period { font-size: 34px; } }
 
