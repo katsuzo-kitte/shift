@@ -817,15 +817,34 @@
   }
 
   // ================= 起動 =================
+  // 前回の画面データ（すぐに表示するため。届いた最新と同じならそのまま使う）
+  var LS_INIT = "shift-request-init-cache";
+  function initSig(d) { return d ? [d.periodLabel, (d.dates || []).map(function (x) { return x.row; }).join(","), (d.staff || []).map(function (x) { return x.no + x.label; }).join(",")].join("|") : ""; }
   function boot() {
     $("fatal").hidden = true; $("loading").hidden = false;
     if (!API || API.indexOf("ここに") === 0) { fatal("初期設定が必要です", "index.html の API_URL に、GASのウェブアプリURL（…/exec）を貼り付けてください。", true); return; }
+    // ログイン済みなら、画面データと同時に本人確認も始める（待ち時間を短くする）
+    var sess0 = ls(LS_SESSION);
+    S.mePromise = sess0 ? request("POST", "action=me", { action: "me", sessionToken: sess0, withCurrent: "1" }).catch(function () { return null; }) : null;
+    var cached = null;
+    try { cached = PREVIEW ? null : JSON.parse(ls(LS_INIT) || "null"); } catch (e) { cached = null; }
+    if (cached && cached.ok && cached.dates && cached.dates.length) applyInit(cached, true);
     request("GET", "action=init").then(function (res) {
       if (!res.ok) {
         if (res.code === "notyet") fatal("まだ受付前です", res.message || "", true);
         else fatal("読み込めませんでした", res.message || "");
         return;
       }
+      if (!PREVIEW) ls(LS_INIT, JSON.stringify(res));
+      if (DATA && initSig(DATA) === initSig(res)) { DATA.staff = res.staff; DATA.auth = res.auth; S.fresh = true; return; }   // 前回と同じ：表示はそのまま
+      S.fresh = true;
+      applyInit(res, false);
+    }).catch(function (err) {
+      if (DATA) return;   // 前回のデータで表示できているので、そのまま
+      fatal("読み込めませんでした", "通信できませんでした。電波の良い場所でもう一度お試しください。\n(" + (err && err.message ? err.message : err) + ")");
+    });
+  }
+  function applyInit(res, fromCache) {
       DATA = res;
       DATA.timeRange = DATA.timeRange || { min: 9, max: 22 };
       $("period").textContent = DATA.periodLabel;
@@ -846,9 +865,6 @@
       var saved = parseInt(ls(LS_STAFF), 10);
       var hit = DATA.staff.filter(function (s) { return s.no === saved; })[0];
       if (hit) selectStaff(hit);
-    }).catch(function (err) {
-      fatal("読み込めませんでした", "通信できませんでした。電波の良い場所でもう一度お試しください。\n(" + (err && err.message ? err.message : err) + ")");
-    });
   }
 
   // ================= 時刻の候補 =================
@@ -1153,9 +1169,10 @@
     renderAllDays(); setNone(false);
     note("info", "これまでの提出内容を確認しています…");
     $("btnNext").disabled = true;
-    var req = DATA.auth
+    var pre = S.prefetch; S.prefetch = null;
+    var req = pre && pre.no === no ? Promise.resolve(pre) : (DATA.auth
       ? request("POST", "action=current", authFields({ action: "current" }))
-      : request("GET", "action=current&no=" + encodeURIComponent(no));
+      : request("GET", "action=current&no=" + encodeURIComponent(no)));
     req.then(function (res) {
       if (token !== S.loadToken) return;
       $("btnNext").disabled = false;
@@ -1355,8 +1372,12 @@
     if (!sess) { showLogin(); loadGsi(); return; }
     $("authCard").hidden = true; $("statusNote").innerHTML = "";
     note("info", "ログインしています…");
-    request("POST", "action=me", { action: "me", sessionToken: sess }).then(function (res) {
+    var p = S.mePromise || request("POST", "action=me", { action: "me", sessionToken: sess, withCurrent: "1" });
+    S.mePromise = null;
+    p.then(function (res) {
+      if (!res) throw new Error("network");
       if (!res.ok) { ls(LS_SESSION, null); $("statusNote").innerHTML = ""; showLogin(); loadGsi(); return; }
+      if (res.current) S.prefetch = res.current;
       afterMe(res);
     }).catch(function () {
       $("statusNote").innerHTML = "";
@@ -1499,6 +1520,7 @@
 
   // ================= 確認 =================
   function goConfirm() {
+    if (!S.fresh) { dialog("読み込み中です", "最新の受付期間を確認しています。少し待ってから、もう一度押してください。", "OK"); return; }
     if (S.staffNo === null) { dialog("名前を選んでください", "提出する人の名前を選んでから進んでください。", "名前を選ぶ", openSheet); return; }
     if (S.noShift) { renderConfirm(true); return; }
     var errs = [];
