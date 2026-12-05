@@ -421,6 +421,12 @@
   .swap-adj .row1 { display: flex; gap: 8px; align-items: center; }
   .swap-adj .row1 .swap-field { flex: 1; }
   .swap-adj .rm { flex: none; border: 0; background: #eef1f6; color: var(--muted); width: 36px; height: 36px; border-radius: 10px; font-size: 18px; }
+  .lwlink { padding: 14px 16px; margin-top: 10px; border-color: #cdeceb; background: linear-gradient(135deg, #fff 0%, #effaf9 100%); }
+  .lwlink strong { display: block; font-size: 15px; }
+  .lwlink span { font-size: 12.5px; color: var(--muted); }
+  .lwlink .row { display: flex; gap: 8px; margin-top: 10px; }
+  .lwlink .row .swap-field { flex: 1; min-width: 0; letter-spacing: .2em; font-family: var(--num); font-size: 18px; text-align: center; }
+  .lwlink .row .btn { flex: none; height: 50px; padding: 0 16px; }
   .swap-empty { padding: 18px 16px; color: var(--muted); font-size: 14px; line-height: 1.7; white-space: pre-line; }
 </style>
 </head>
@@ -466,6 +472,13 @@
       </button>
       <div class="acct-row" id="acctRow" hidden><button class="linkbtn" id="btnLogout" type="button">別のアカウントでログイン</button></div>
       <div id="statusNote"></div>
+      <div class="card lwlink" id="lwLinkCard" hidden>
+        <div class="t"><strong>LINE WORKSと連携</strong><span>Botから届いた6けたの連携番号を入れてください</span></div>
+        <div class="row">
+          <input class="swap-field" id="lwCode" inputmode="numeric" maxlength="6" placeholder="123456" autocomplete="one-time-code">
+          <button class="btn btn-primary" id="btnLwLink" type="button">連携する</button>
+        </div>
+      </div>
       <button class="card swap-entry" id="btnSwap" type="button" hidden>
         <span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 3 21 7 17 11"/><line x1="21" y1="7" x2="9" y2="7"/><polyline points="7 21 3 17 7 13"/><line x1="3" y1="17" x2="15" y2="17"/></svg></span>
         <span class="t"><strong>シフト交代を申請</strong><span>決まったシフトを、ほかの人と代わりたいとき</span></span>
@@ -1269,11 +1282,30 @@
       openRegister();
       return;
     }
-    if (prevEmail === res.email && prevNo === res.staff.no) { showForm(); return; }
-    showForm(); selectStaff(res.staff);
+    $("lwLinkCard").hidden = res.lwLinked !== false;
+    if (prevEmail === res.email && prevNo === res.staff.no) { showForm(); maybeLink(); return; }
+    showForm(); selectStaff(res.staff); maybeLink();
+  }
+  // LINE WORKS の Bot から届いた連携リンク（?lwlink=…）で開いたとき
+  var LINK_CODE = params.get("lwlink") || "";
+  function maybeLink() {
+    if (!LINK_CODE || !DATA || !DATA.auth) return;
+    var code = LINK_CODE; LINK_CODE = "";
+    try { var u = new URL(location.href); u.searchParams.delete("lwlink"); history.replaceState(null, "", u.pathname + u.search + u.hash); } catch (e) {}
+    sendLink(code);
+  }
+  function sendLink(code) {
+    code = String(code || "").replace(/[^0-9]/g, "");
+    if (code.length !== 6) { dialog("連携番号を確かめてください", "Botから届いた6けたの番号を入れてください。", "OK"); return; }
+    $("btnLwLink").disabled = true;
+    request("POST", "action=lwlink", authFields({ action: "lwlink", staffNo: S.staffNo, code: code })).then(function (res) {
+      $("btnLwLink").disabled = false;
+      if (res.ok) { $("lwLinkCard").hidden = true; $("lwCode").value = ""; dialog("LINE WORKSと連携しました", (res.message || "") + "\nこれから、締切のお知らせや確定シフトがLINE WORKSに届きます。", "OK"); }
+      else dialog("連携できませんでした", res.message || "", "OK");
+    }).catch(function () { $("btnLwLink").disabled = false; dialog("連携できませんでした", "通信できませんでした。もう一度お試しください。", "OK"); });
   }
   function showLogin(text) {
-    $("authCard").hidden = false; $("btnWho").hidden = true; $("acctRow").hidden = true; $("btnSwap").hidden = true;
+    $("authCard").hidden = false; $("btnWho").hidden = true; $("acctRow").hidden = true; $("btnSwap").hidden = true; $("lwLinkCard").hidden = true;
     $("formArea").hidden = true; $("bar").hidden = true; $("statusNote").innerHTML = "";
     if (text) $("authText").textContent = text;
   }
@@ -1329,7 +1361,7 @@
           return;
         }
         DATA.staff.forEach(function (x) { if (x.no === res.staff.no) x.taken = true; });
-        showForm(); selectStaff(res.staff);
+        showForm(); selectStaff(res.staff); maybeLink();
       }).catch(function () { dialog("通信エラー", "登録できませんでした。もう一度お試しください。", "OK", openRegister); });
     }, "選び直す", openRegister);
   }
@@ -1449,6 +1481,7 @@
   $("btnRetry").addEventListener("click", boot);
   $("btnWho").addEventListener("click", openSheet);
   $("btnSwap").addEventListener("click", openSwap);
+  $("btnLwLink").addEventListener("click", function () { sendLink($("lwCode").value); });
   $("btnSwapSend").addEventListener("click", sendSwap);
   $("btnSwapAdd").addEventListener("click", function () {
     if (!SW.date) { dialog("先に日にちを選んでください", "① で、代わってほしい日を選んでください。", "OK"); return; }
