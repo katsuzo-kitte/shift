@@ -393,6 +393,35 @@
   .install .btn { flex: none; height: 40px; padding: 0 14px; font-size: 14px; border-radius: 12px; }
   .install .x { flex: none; width: 30px; height: 30px; border: 0; background: none; color: var(--muted); font-size: 18px; padding: 0; }
   @media (display-mode: standalone) { .top { padding-top: calc(30px + env(safe-area-inset-top)); } }
+  /* ---- シフト交代 ---- */
+  .swap-entry { display: flex; align-items: center; gap: 14px; width: 100%; padding: 13px 16px; text-align: left; margin-top: 10px; }
+  .swap-entry .ic { flex: none; width: 40px; height: 40px; border-radius: 12px; background: #fff4e5; color: #c2410c; display: grid; place-items: center; }
+  .swap-entry .t { flex: 1; min-width: 0; }
+  .swap-entry strong { display: block; font-size: 15px; }
+  .swap-entry span { font-size: 12.5px; color: var(--muted); }
+  .swap-list { padding: 6px; }
+  .swap-day { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 12px; border-radius: 14px; text-align: left; background: transparent; border: 1.5px solid transparent; font-size: 15px; font-weight: 600; }
+  .swap-day + .swap-day { margin-top: 4px; }
+  .swap-day .dot { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 2px solid #c5cad6; }
+  .swap-day.on { border-color: var(--accent); background: var(--accent-soft); }
+  .swap-day.on .dot { border-color: var(--accent); background: radial-gradient(circle, var(--accent) 45%, transparent 50%); }
+  .swap-field { width: 100%; font: inherit; font-size: 16px; padding: 13px 14px; border-radius: 14px; border: 1.5px solid var(--line); background: #fff; color: inherit; }
+  textarea.swap-field { min-height: 70px; resize: vertical; }
+  .swap-req { padding: 12px 14px; display: flex; align-items: center; gap: 10px; }
+  .swap-req + .swap-req { border-top: 1px solid var(--line); }
+  .swap-req .t { flex: 1; min-width: 0; font-size: 14px; line-height: 1.5; }
+  .swap-req .chip { flex: none; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: #eef1f6; color: var(--muted); }
+  .swap-req .chip.wait { background: #fff4e5; color: #c2410c; }
+  .swap-req .chip.done { background: #e7f7f1; color: #0f766e; }
+  .swap-req .chip.ng { background: #fdecec; color: #b91c1c; }
+  .swap-time { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .swap-time .swap-field { flex: 1; min-width: 0; font-size: 15px; padding: 12px 10px; }
+  .swap-time span { flex: none; color: var(--muted); }
+  .swap-adj { padding: 12px; margin-top: 8px; }
+  .swap-adj .row1 { display: flex; gap: 8px; align-items: center; }
+  .swap-adj .row1 .swap-field { flex: 1; }
+  .swap-adj .rm { flex: none; border: 0; background: #eef1f6; color: var(--muted); width: 36px; height: 36px; border-radius: 10px; font-size: 18px; }
+  .swap-empty { padding: 18px 16px; color: var(--muted); font-size: 14px; line-height: 1.7; white-space: pre-line; }
 </style>
 </head>
 <body>
@@ -437,6 +466,11 @@
       </button>
       <div class="acct-row" id="acctRow" hidden><button class="linkbtn" id="btnLogout" type="button">別のアカウントでログイン</button></div>
       <div id="statusNote"></div>
+      <button class="card swap-entry" id="btnSwap" type="button" hidden>
+        <span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 3 21 7 17 11"/><line x1="21" y1="7" x2="9" y2="7"/><polyline points="7 21 3 17 7 13"/><line x1="3" y1="17" x2="15" y2="17"/></svg></span>
+        <span class="t"><strong>シフト交代を申請</strong><span>決まったシフトを、ほかの人と代わりたいとき</span></span>
+        <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg>
+      </button>
 
       <div id="formArea">
         <button class="card none-card" id="btnNone" type="button" role="switch" aria-checked="false">
@@ -516,6 +550,46 @@
       <p class="hint">このページは閉じて大丈夫です。</p>
       <div id="installSlotDone" style="max-width:420px;margin:0 auto;text-align:left"></div>
     </div>
+  </div>
+</div>
+
+<!-- ===== シフト交代 ===== -->
+<div id="viewSwap" hidden>
+  <div class="wrap">
+    <header class="top">
+      <div class="eyebrow">SHIFT SWAP</div>
+      <h1 class="period">シフト交代</h1>
+      <div class="range">店長の許可が出たら、LINE WORKSでお知らせします</div>
+    </header>
+    <div id="swapLoading"><div class="skel" style="height:140px"></div></div>
+    <div id="swapBody" hidden>
+      <div class="clabel">① 代わってほしい日</div>
+      <div class="card swap-list" id="swapDays"></div>
+      <div class="clabel">② 代わりに入る人</div>
+      <select class="swap-field" id="swapTo"></select>
+      <div class="swap-time">
+        <select class="swap-field" id="swapStart" aria-label="開始"></select>
+        <span>〜</span>
+        <select class="swap-field" id="swapEnd" aria-label="終了"></select>
+      </div>
+      <p class="legend" style="margin-top:6px">時間が同じなら「元のシフトと同じ」のままでOK</p>
+      <div class="clabel">③ 時間を変える人（いるときだけ）</div>
+      <p class="legend" style="margin-top:0">例：もともと17時から入っている人が、16時からに前倒しするとき</p>
+      <div id="swapAdj"></div>
+      <button class="btn btn-ghost btn-block" id="btnSwapAdd" type="button" style="margin-top:8px">＋ 時間を変える人を追加</button>
+      <div class="clabel">メモ（なくてもOK）</div>
+      <textarea class="swap-field" id="swapMemo" maxlength="200" placeholder="例：○○さんと話して決めました"></textarea>
+      <p class="legend">代わりに入る人と、先に話して決めてから申請してください。</p>
+      <div class="stack">
+        <button class="btn btn-primary btn-block" id="btnSwapSend" type="button">店長に申請する</button>
+      </div>
+      <div class="clabel">申請の状況</div>
+      <div class="card" id="swapReqs"></div>
+    </div>
+    <div class="stack" style="margin-top:16px">
+      <button class="btn btn-ghost btn-block" id="btnSwapBack" type="button">シフト希望の画面に戻る</button>
+    </div>
+    <div style="height:40px"></div>
   </div>
 </div>
 
@@ -666,7 +740,7 @@
 
   // ================= 画面の切り替え =================
   function show(view) {
-    ["viewInput", "viewConfirm", "viewDone"].forEach(function (v) { $(v).hidden = v !== view; });
+    ["viewInput", "viewConfirm", "viewDone", "viewSwap"].forEach(function (v) { $(v).hidden = v !== view; });
     $("toast").classList.remove("show");
     window.scrollTo(0, 0);
   }
@@ -1046,6 +1120,123 @@
     });
   }
 
+  // ================= シフト交代 =================
+  var SW = { date: "", info: null, sending: false, adj: [] };
+  function fillTimes(sel, list, keep) {
+    sel.innerHTML = "";
+    sel.appendChild(h("option", { value: SW.info.times.same, text: SW.info.times.same }));
+    list.forEach(function (t) { sel.appendChild(h("option", { value: t, text: t })); });
+    sel.value = keep || SW.info.times.same;
+    if (!sel.value) sel.value = SW.info.times.same;
+  }
+  function currentDay() { return SW.info.shifts.filter(function (x) { return x.date === SW.date; })[0]; }
+  function renderAdj() {
+    var box = $("swapAdj"); box.innerHTML = "";
+    var day = currentDay();
+    SW.adj.forEach(function (a, i) {
+      var card = h("div", { class: "card swap-adj" });
+      var r1 = h("div", { class: "row1" });
+      var sel = h("select", { class: "swap-field", "aria-label": "時間を変える人" });
+      sel.appendChild(h("option", { value: "", text: day ? "その日に入っている人" : "先に①で日にちを選んでください" }));
+      (day ? day.workers : []).forEach(function (w) { sel.appendChild(h("option", { value: String(w.no), text: w.name + "（今：" + w.time + "）" })); });
+      sel.value = a.no || ""; if (!sel.value) a.no = "";
+      sel.onchange = function () { a.no = sel.value; };
+      r1.appendChild(sel);
+      r1.appendChild(h("button", { class: "rm", type: "button", text: "×", "aria-label": "削除", onclick: function () { SW.adj.splice(i, 1); renderAdj(); } }));
+      card.appendChild(r1);
+      var tm = h("div", { class: "swap-time" });
+      var st = h("select", { class: "swap-field", "aria-label": "新しい開始" }), en = h("select", { class: "swap-field", "aria-label": "新しい終了" });
+      fillTimes(st, SW.info.times.starts, a.start); fillTimes(en, SW.info.times.ends, a.end);
+      st.onchange = function () { a.start = st.value; }; en.onchange = function () { a.end = en.value; };
+      tm.appendChild(st); tm.appendChild(h("span", { text: "〜" })); tm.appendChild(en);
+      card.appendChild(tm);
+      box.appendChild(card);
+    });
+    $("btnSwapAdd").hidden = SW.adj.length >= 3;
+  }
+  function openSwap() {
+    show("viewSwap");
+    $("swapLoading").hidden = false; $("swapBody").hidden = true;
+    request("POST", "action=swapinfo", authFields({ action: "swapinfo", staffNo: S.staffNo })).then(function (res) {
+      $("swapLoading").hidden = true;
+      if (!res.ok) {
+        if (res.code === "auth") { ls(LS_SESSION, null); }
+        dialog("読み込めませんでした", res.message || "", "OK", function () { show("viewInput"); });
+        return;
+      }
+      SW.info = res; SW.date = ""; SW.adj = [];
+      fillTimes($("swapStart"), res.times.starts); fillTimes($("swapEnd"), res.times.ends);
+      renderSwap(); renderAdj();
+      $("swapBody").hidden = false;
+    }).catch(function () {
+      $("swapLoading").hidden = true;
+      dialog("通信できませんでした", "電波の良い場所で、もう一度開いてください。", "OK", function () { show("viewInput"); });
+    });
+  }
+  function renderSwap() {
+    var box = $("swapDays"); box.innerHTML = "";
+    if (!SW.info.shifts.length) {
+      box.appendChild(h("div", { class: "swap-empty", text: "交代できるシフトがありません。\n（確定したシフトのうち、今日以降の日だけ選べます）" }));
+    }
+    SW.info.shifts.forEach(function (x) {
+      var b = h("button", { class: "swap-day" + (SW.date === x.date ? " on" : ""), type: "button", onclick: function () { if (SW.date !== x.date) { SW.date = x.date; SW.adj.forEach(function (a) { a.no = ""; }); } renderSwap(); renderAdj(); } });
+      b.appendChild(h("span", { class: "dot" }));
+      b.appendChild(h("span", { text: x.label }));
+      box.appendChild(b);
+    });
+    var sel = $("swapTo"), keep = sel.value; sel.innerHTML = "";
+    sel.appendChild(h("option", { value: "", text: "選んでください" }));
+    SW.info.staff.forEach(function (st) { sel.appendChild(h("option", { value: String(st.no), text: st.name })); });
+    sel.value = keep;
+    var rq = $("swapReqs"); rq.innerHTML = "";
+    if (!SW.info.requests.length) rq.appendChild(h("div", { class: "swap-empty", text: "まだ申請はありません。" }));
+    SW.info.requests.forEach(function (q) {
+      var row = h("div", { class: "swap-req" });
+      row.appendChild(h("div", { class: "t", text: q.label + "　" + q.from + " → " + q.to }));
+      var cls = /待ち/.test(q.state) ? "wait" : (/登録済み/.test(q.state) ? "done" : (/却下|エラー/.test(q.state) ? "ng" : ""));
+      row.appendChild(h("span", { class: "chip " + cls, text: q.state === "登録済み" ? "交代済み" : q.state }));
+      if (q.canWithdraw) row.appendChild(h("button", { class: "linkbtn", type: "button", text: "取り下げ", onclick: function () { withdrawSwap(q); } }));
+      rq.appendChild(row);
+    });
+  }
+  function sendSwap() {
+    if (SW.sending) return;
+    var to = $("swapTo").value;
+    if (!SW.date) { dialog("日にちを選んでください", "① で、代わってほしい日を選んでください。", "OK"); return; }
+    if (!to) { dialog("代わりに入る人を選んでください", "② で、代わりに入る人を選んでください。", "OK"); return; }
+    var day = currentDay();
+    var toName = $("swapTo").options[$("swapTo").selectedIndex].text;
+    var same = SW.info.times.same, st = $("swapStart").value, en = $("swapEnd").value;
+    var tt = function (a, b, base) { return (a === same ? base.start : a) + (String(a === same ? base.start : a).indexOf("F") === 0 ? "" : "〜" + (b === same ? base.end : b)); };
+    var adj = SW.adj.filter(function (a) { return a.no; });
+    if (SW.adj.some(function (a) { return !a.no; })) { dialog("時間を変える人を選んでください", "③ で人を選ぶか、× で消してください。", "OK"); return; }
+    var lines = [day.label, "→ " + toName + "さん " + tt(st, en, day)];
+    adj.forEach(function (a) {
+      var w = day.workers.filter(function (x) { return String(x.no) === String(a.no); })[0];
+      lines.push("時間変更：" + (w ? w.name : "") + "さん " + (w ? w.time : "") + " → " + (a.start === same ? "" : a.start) + "〜" + (a.end === same ? "" : a.end));
+    });
+    dialog("店長に申請しますか？", lines.join("\n"), "申請する", function () {
+      SW.sending = true; $("btnSwapSend").disabled = true;
+      request("POST", "action=swaprequest", authFields({ action: "swaprequest", staffNo: S.staffNo, date: SW.date, toNo: to, start: st, end: en,
+        adjust: adj.map(function (a) { return { no: a.no, start: a.start || same, end: a.end || same }; }), memo: $("swapMemo").value })).then(function (res) {
+        SW.sending = false; $("btnSwapSend").disabled = false;
+        if (!res.ok) { dialog("申請できませんでした", res.message || "", "OK"); return; }
+        $("swapMemo").value = ""; $("swapTo").value = "";
+        dialog("申請しました", res.message || "", "OK", openSwap);
+      }).catch(function () {
+        SW.sending = false; $("btnSwapSend").disabled = false;
+        dialog("通信できませんでした", "電波の良い場所で、もう一度お試しください。", "OK");
+      });
+    }, "やめる");
+  }
+  function withdrawSwap(q) {
+    dialog("申請を取り下げますか？", q.label + "　" + q.from + " → " + q.to, "取り下げる", function () {
+      request("POST", "action=swapcancel", authFields({ action: "swapcancel", staffNo: S.staffNo, key: q.key, row: q.row })).then(function (res) {
+        dialog(res.ok ? "取り下げました" : "取り下げできませんでした", res.message || "", "OK", openSwap);
+      }).catch(function () { dialog("通信できませんでした", "もう一度お試しください。", "OK"); });
+    }, "やめる");
+  }
+
   // ================= Googleログイン =================
   // 送信に付ける本人確認：保存済みの合言葉があればそれ、無ければ Google のログイン結果
   function authFields(o) {
@@ -1082,7 +1273,7 @@
     showForm(); selectStaff(res.staff);
   }
   function showLogin(text) {
-    $("authCard").hidden = false; $("btnWho").hidden = true; $("acctRow").hidden = true;
+    $("authCard").hidden = false; $("btnWho").hidden = true; $("acctRow").hidden = true; $("btnSwap").hidden = true;
     $("formArea").hidden = true; $("bar").hidden = true; $("statusNote").innerHTML = "";
     if (text) $("authText").textContent = text;
   }
@@ -1092,6 +1283,7 @@
       $("btnWho").classList.add("locked");
       $("whoMail").hidden = false; $("whoMail").textContent = S.email;
       $("acctRow").hidden = false;
+      $("btnSwap").hidden = false;
     }
   }
   function loadGsi() {
@@ -1256,6 +1448,13 @@
   // ================= イベント =================
   $("btnRetry").addEventListener("click", boot);
   $("btnWho").addEventListener("click", openSheet);
+  $("btnSwap").addEventListener("click", openSwap);
+  $("btnSwapSend").addEventListener("click", sendSwap);
+  $("btnSwapAdd").addEventListener("click", function () {
+    if (!SW.date) { dialog("先に日にちを選んでください", "① で、代わってほしい日を選んでください。", "OK"); return; }
+    SW.adj.push({ no: "", start: "", end: "" }); renderAdj();
+  });
+  $("btnSwapBack").addEventListener("click", function () { show("viewInput"); });
   $("scrim").addEventListener("click", closeSheet);
   $("search").addEventListener("input", function () { buildStaffList(this.value); });
   $("btnNone").addEventListener("click", function () { setNone(!S.noShift); });
@@ -1287,26 +1486,37 @@
     var isIOS = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && "ontouchend" in document);
     var deferred = null;
     var card = $("installCard");
-    function closed() { return ls(LS_INSTALL) === "1"; }
-    function showCard() {
+    var isAndroid = /Android/i.test(ua);
+    var inApp = /Line\/|FBAN|FBAV|Instagram|; wv\)|GSA\//i.test(ua);
+    // ×で閉じたら14日間だけ出さない（古い "1" は消して出し直す）
+    function closed() {
+      var v = ls(LS_INSTALL);
+      if (!v || v === "1") return false;
+      return Date.now() - Number(v) < 14 * 24 * 3600 * 1000;
+    }
+    function showCard(force) {
       if (standalone || closed()) return;
       if (deferred) { $("btnInstall").hidden = false; $("installText").textContent = "アプリのようにワンタップで開けます"; }
       else if (isIOS) { $("btnInstall").hidden = true; $("installText").textContent = "Safariの共有ボタン（□↑）→「ホーム画面に追加」"; }
+      else if (isAndroid && inApp) { $("btnInstall").hidden = true; $("installText").textContent = "右上のメニューから「Chromeで開く」を選ぶと追加できます"; }
+      else if (isAndroid && force) { $("btnInstall").hidden = true; $("installText").textContent = "Chromeの右上「︙」→「アプリをインストール」または「ホーム画面に追加」"; }
       else return;
       card.hidden = false;
     }
     window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); deferred = e; showCard(); });
-    window.addEventListener("appinstalled", function () { card.hidden = true; deferred = null; ls(LS_INSTALL, "1"); });
+    window.addEventListener("appinstalled", function () { card.hidden = true; deferred = null; });
     $("btnInstall").addEventListener("click", function () {
       if (!deferred) return;
       deferred.prompt();
       deferred.userChoice.then(function (r) { if (r && r.outcome === "accepted") card.hidden = true; deferred = null; }).catch(function () {});
     });
-    $("btnInstallClose").addEventListener("click", function () { card.hidden = true; ls(LS_INSTALL, "1"); });
+    $("btnInstallClose").addEventListener("click", function () { card.hidden = true; ls(LS_INSTALL, String(Date.now())); });
     // 提出完了画面にも同じカードを出す
     $("btnSubmit").addEventListener("click", function () { setTimeout(function () { if (!card.hidden) $("installSlotDone").appendChild(card); }, 0); });
     $("btnAgain").addEventListener("click", function () { var slot = document.querySelector("#plan"); if (slot && card.parentNode !== slot) slot.appendChild(card); });
     showCard();
+    // Androidで「追加」ボタンの合図が来ないとき（インストール済み・Chromeの判断など）は、手順を出す
+    setTimeout(function () { if (!deferred) showCard(true); }, 2500);
   })();
 
   boot();
