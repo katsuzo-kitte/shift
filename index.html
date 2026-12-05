@@ -427,6 +427,25 @@
   .lwlink .row { display: flex; gap: 8px; margin-top: 10px; }
   .lwlink .row .swap-field { flex: 1; min-width: 0; letter-spacing: .2em; font-family: var(--num); font-size: 18px; text-align: center; }
   .lwlink .row .btn { flex: none; height: 50px; padding: 0 16px; }
+  .admin-entry { display: flex; align-items: center; gap: 14px; width: 100%; padding: 13px 16px; text-align: left; margin-bottom: 10px; background: #0f172a; color: #fff; border-color: #0f172a; }
+  .admin-entry .t { flex: 1; } .admin-entry strong { display: block; font-size: 15px; } .admin-entry span { font-size: 12.5px; color: rgba(255,255,255,.65); } .admin-entry .chev { color: rgba(255,255,255,.6); }
+  #viewAdmin .adm-tabs, #viewAdmin #admLoading, #viewAdmin #admBody { position: relative; z-index: 2; }
+  .adm-tabs { display: flex; gap: 6px; margin-top: -46px; background: var(--surface); border-radius: 16px; padding: 5px; box-shadow: var(--shadow); }
+  .adm-tab { flex: 1; height: 42px; border: 0; border-radius: 12px; background: none; font-weight: 700; color: var(--muted); font-size: 14px; }
+  .adm-tab.on { background: var(--grad); color: #fff; }
+  .adm-sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+  .adm-sum div { background: var(--surface); border-radius: 16px; padding: 12px 8px; text-align: center; box-shadow: var(--shadow); }
+  .adm-sum b { display: block; font-size: 24px; font-family: var(--num); } .adm-sum span { font-size: 12px; color: var(--muted); font-weight: 700; }
+  .adm-sum .miss b { color: #c2410c; }
+  .adm-filter { display: flex; gap: 8px; margin: 12px 0 8px; } .adm-filter .qbtn.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .adm-list { padding: 2px 14px; }
+  .adm-row { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .adm-row:first-child { border-top: 0; }
+  .adm-row .no { flex: none; width: 30px; height: 30px; border-radius: 50%; background: #eef1f6; display: grid; place-items: center; font-size: 12px; font-weight: 800; color: var(--ink-2); }
+  .adm-row .nm { flex: 1; min-width: 0; } .adm-row .nm b { display: block; font-size: 15px; } .adm-row .nm small { font-size: 11.5px; color: var(--muted); }
+  .adm-row .tag { font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: #f3f4f8; color: var(--muted); margin-left: 4px; }
+  .adm-row .st { flex: none; font-size: 12.5px; font-weight: 800; padding: 5px 10px; border-radius: 999px; }
+  .adm-row .st.ok { background: #e7f7f1; color: #0f766e; } .adm-row .st.none { background: #fff4e5; color: #a35a05; } .adm-row .st.miss { background: #fdecec; color: #b91c1c; }
   .swap-empty { padding: 18px 16px; color: var(--muted); font-size: 14px; line-height: 1.7; white-space: pre-line; }
 </style>
 </head>
@@ -454,6 +473,10 @@
     </div>
 
     <div id="main" hidden>
+      <button class="card admin-entry" id="btnAdmin" type="button" hidden>
+        <span class="t"><strong>店長用：提出状況を見る</strong><span>誰が出したか・まだか</span></span>
+        <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg>
+      </button>
       <div class="card auth" id="authCard" hidden>
         <h3>Googleでログイン</h3>
         <p id="authText">本人確認のため、Googleアカウントでログインしてください。
@@ -563,6 +586,36 @@
       <p class="hint">このページは閉じて大丈夫です。</p>
       <div id="installSlotDone" style="max-width:420px;margin:0 auto;text-align:left"></div>
     </div>
+  </div>
+</div>
+
+<!-- ===== 店長用：提出状況 ===== -->
+<div id="viewAdmin" hidden>
+  <div class="wrap">
+    <header class="top">
+      <div class="eyebrow">MANAGER</div>
+      <h1 class="period" id="admLabel">提出状況</h1>
+      <div class="range" id="admDeadline"></div>
+    </header>
+    <div class="adm-tabs" id="admTabs">
+      <button type="button" class="adm-tab on" data-w="current">今受付中</button>
+      <button type="button" class="adm-tab" data-w="closed">締切済み（ひとつ前）</button>
+    </div>
+    <div id="admLoading"><div class="skel" style="height:220px;margin-top:12px"></div></div>
+    <div id="admBody" hidden>
+      <div class="adm-sum" id="admSum"></div>
+      <div class="adm-filter" id="admFilter">
+        <button type="button" class="qbtn on" data-f="all">全員</button>
+        <button type="button" class="qbtn" data-f="未提出">未提出だけ</button>
+      </div>
+      <div class="card adm-list" id="admList"></div>
+      <p class="legend">「未登録」はアプリの名前登録がまだの人、「LW未連携」はLINE WORKSとつながっていない人です。</p>
+    </div>
+    <div class="stack" style="margin-top:16px">
+      <button class="btn btn-ghost btn-block" id="btnAdmReload" type="button">最新にする</button>
+      <button class="btn btn-ghost btn-block" id="btnAdmBack" type="button">戻る</button>
+    </div>
+    <div style="height:40px"></div>
   </div>
 </div>
 
@@ -753,7 +806,7 @@
 
   // ================= 画面の切り替え =================
   function show(view) {
-    ["viewInput", "viewConfirm", "viewDone", "viewSwap"].forEach(function (v) { $(v).hidden = v !== view; });
+    ["viewInput", "viewConfirm", "viewDone", "viewSwap", "viewAdmin"].forEach(function (v) { $(v).hidden = v !== view; });
     $("toast").classList.remove("show");
     window.scrollTo(0, 0);
   }
@@ -1133,6 +1186,44 @@
     });
   }
 
+  // ================= 店長用：提出状況 =================
+  var ADM = { which: "current", filter: "all", data: null };
+  function openAdmin() { show("viewAdmin"); loadAdmin(); }
+  function loadAdmin() {
+    $("admLoading").hidden = false; $("admBody").hidden = true;
+    request("POST", "action=adminstatus", authFields({ action: "adminstatus", which: ADM.which })).then(function (res) {
+      $("admLoading").hidden = true;
+      if (!res.ok) { dialog("見られませんでした", res.message || "", "OK", function () { show("viewInput"); }); return; }
+      ADM.data = res; renderAdmin(); $("admBody").hidden = false;
+    }).catch(function () { $("admLoading").hidden = true; dialog("通信できませんでした", "もう一度お試しください。", "OK"); });
+  }
+  function renderAdmin() {
+    var d = ADM.data;
+    $("admLabel").textContent = d.label + " の提出状況";
+    $("admDeadline").textContent = d.message || d.deadline || "";
+    var sm = $("admSum"); sm.innerHTML = "";
+    [["提出済み", d.summary ? d.summary.submitted : 0, ""], ["希望なし", d.summary ? d.summary.none : 0, ""], ["未提出", d.summary ? d.summary.missing : 0, "miss"]].forEach(function (x) {
+      var b = h("div", { class: x[2] }); b.appendChild(h("b", { text: String(x[1]) })); b.appendChild(h("span", { text: x[0] })); sm.appendChild(b);
+    });
+    var box = $("admList"); box.innerHTML = "";
+    var rows = (d.rows || []).filter(function (r) { return ADM.filter === "all" || r.state === ADM.filter; });
+    if (!rows.length) box.appendChild(h("div", { class: "swap-empty", text: ADM.filter === "all" ? "表示できる人がいません。" : "未提出の人はいません。" }));
+    rows.forEach(function (r) {
+      var row = h("div", { class: "adm-row" });
+      row.appendChild(h("span", { class: "no", text: String(r.no) }));
+      var nm = h("div", { class: "nm" });
+      var b = h("b", { text: r.name });
+      if (!r.registered) b.appendChild(h("span", { class: "tag", text: "未登録" }));
+      if (!r.linked) b.appendChild(h("span", { class: "tag", text: "LW未連携" }));
+      nm.appendChild(b);
+      if (r.at) nm.appendChild(h("small", { text: r.at + " 提出" }));
+      row.appendChild(nm);
+      var cls = r.state === "提出済み" ? "ok" : (r.state === "希望なし" ? "none" : "miss");
+      row.appendChild(h("span", { class: "st " + cls, text: r.state === "提出済み" ? r.days + "日" : r.state }));
+      box.appendChild(row);
+    });
+  }
+
   // ================= シフト交代 =================
   var SW = { date: "", info: null, sending: false, adj: [] };
   function fillTimes(sel, list, keep) {
@@ -1275,6 +1366,8 @@
   function afterMe(res) {
     var prevEmail = S.email, prevNo = S.staffNo;
     S.email = res.email;
+    $("btnAdmin").hidden = !res.isAdmin;
+    if (res.isAdmin && params.get("admin") === "1" && !S.adminOpened) { S.adminOpened = true; setTimeout(openAdmin, 0); }
     if (!res.registered) {
       showLogin("ログインしました（" + res.email + "）。\n最初に、あなたの名前を選んで登録してください。");
       $("gsiBtn").innerHTML = "";
@@ -1481,6 +1574,23 @@
   $("btnRetry").addEventListener("click", boot);
   $("btnWho").addEventListener("click", openSheet);
   $("btnSwap").addEventListener("click", openSwap);
+  $("btnAdmin").addEventListener("click", openAdmin);
+  $("btnAdmReload").addEventListener("click", loadAdmin);
+  $("btnAdmBack").addEventListener("click", function () { show("viewInput"); });
+  Array.prototype.forEach.call(document.querySelectorAll(".adm-tab"), function (b) {
+    b.addEventListener("click", function () {
+      ADM.which = b.getAttribute("data-w");
+      Array.prototype.forEach.call(document.querySelectorAll(".adm-tab"), function (x) { x.classList.toggle("on", x === b); });
+      loadAdmin();
+    });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("#admFilter .qbtn"), function (b) {
+    b.addEventListener("click", function () {
+      ADM.filter = b.getAttribute("data-f");
+      Array.prototype.forEach.call(document.querySelectorAll("#admFilter .qbtn"), function (x) { x.classList.toggle("on", x === b); });
+      if (ADM.data) renderAdmin();
+    });
+  });
   $("btnLwLink").addEventListener("click", function () { sendLink($("lwCode").value); });
   $("btnSwapSend").addEventListener("click", sendSwap);
   $("btnSwapAdd").addEventListener("click", function () {
