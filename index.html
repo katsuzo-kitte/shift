@@ -435,6 +435,8 @@
   .lwlink .row { display: flex; gap: 8px; margin-top: 10px; }
   .lwlink .row .swap-field { flex: 1; min-width: 0; letter-spacing: .2em; font-family: var(--num); font-size: 18px; text-align: center; }
   .lwlink .row .btn { flex: none; height: 50px; padding: 0 16px; }
+  .lwok { margin-top: 10px; font-size: 13px; font-weight: 700; color: #0f766e; display: flex; align-items: center; gap: 6px; padding: 0 4px; }
+  .lwok[hidden] { display: none; }
   .admin-entry { display: flex; align-items: center; gap: 14px; width: 100%; padding: 13px 16px; text-align: left; margin-bottom: 10px; background: #0f172a; color: #fff; border-color: #0f172a; }
   .admin-entry .t { flex: 1; } .admin-entry strong { display: block; font-size: 15px; } .admin-entry span { font-size: 12.5px; color: rgba(255,255,255,.65); } .admin-entry .chev { color: rgba(255,255,255,.6); }
   #viewAdmin .adm-tabs, #viewAdmin #admLoading, #viewAdmin #admBody { position: relative; z-index: 2; }
@@ -519,6 +521,7 @@
           <button class="btn btn-primary" id="btnLwLink" type="button">連携する</button>
         </div>
       </div>
+      <div class="lwok" id="lwOk" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>LINE WORKSとつながっています</div>
       <button class="card swap-entry" id="btnSwap" type="button" hidden>
         <span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 3 21 7 17 11"/><line x1="21" y1="7" x2="9" y2="7"/><polyline points="7 21 3 17 7 13"/><line x1="3" y1="17" x2="15" y2="17"/></svg></span>
         <span class="t"><strong>シフト交代を申請</strong><span>決まったシフトを、ほかの人と代わりたいとき</span></span>
@@ -1518,6 +1521,7 @@
       return;
     }
     $("lwLinkCard").hidden = res.lwLinked !== false;
+    $("lwOk").hidden = res.lwLinked !== true;
     if (prevEmail === res.email && prevNo === res.staff.no) { showForm(); maybeLink(); return; }
     showForm(); selectStaff(res.staff); maybeLink();
   }
@@ -1535,12 +1539,12 @@
     $("btnLwLink").disabled = true;
     request("POST", "action=lwlink", authFields({ action: "lwlink", staffNo: S.staffNo, code: code })).then(function (res) {
       $("btnLwLink").disabled = false;
-      if (res.ok) { $("lwLinkCard").hidden = true; $("lwCode").value = ""; dialog("LINE WORKSと連携しました", (res.message || "") + "\nこれから、締切のお知らせや確定シフトがLINE WORKSに届きます。", "OK"); }
+      if (res.ok) { $("lwLinkCard").hidden = true; $("lwOk").hidden = false; $("lwCode").value = ""; dialog("LINE WORKSと連携しました", (res.message || "") + "\nこれから、締切のお知らせや確定シフトがLINE WORKSに届きます。", "OK"); }
       else dialog("連携できませんでした", res.message || "", "OK");
     }).catch(function () { $("btnLwLink").disabled = false; dialog("連携できませんでした", "通信できませんでした。もう一度お試しください。", "OK"); });
   }
   function showLogin(text) {
-    $("authCard").hidden = false; $("btnWho").hidden = true; $("acctRow").hidden = true; $("btnSwap").hidden = true; $("lwLinkCard").hidden = true;
+    $("authCard").hidden = false; $("btnWho").hidden = true; $("acctRow").hidden = true; $("btnSwap").hidden = true; $("lwLinkCard").hidden = true; $("lwOk").hidden = true;
     $("formArea").hidden = true; $("bar").hidden = true; $("statusNote").innerHTML = "";
     if (text) $("authText").textContent = text;
   }
@@ -1609,7 +1613,7 @@
     var sess = ls(LS_SESSION);
     if (sess) { request("POST", "action=logout", { action: "logout", sessionToken: sess }).catch(function () {}); ls(LS_SESSION, null); }
     S.idToken = null; S.email = ""; S.staffNo = null; S.staffLabel = ""; S.loadToken++;
-    $("btnAdmin").hidden = true; $("lwLinkCard").hidden = true;
+    $("btnAdmin").hidden = true; $("lwLinkCard").hidden = true; $("lwOk").hidden = true;
     $("btnWho").classList.add("empty"); $("whoName").textContent = "名前を選んでください"; $("whoAvatar").textContent = "?";
     DATA.dates.forEach(function (d) { S.rows[d.row] = { on: false, start: "", end: "" }; });
     renderAllDays(); setNone(false);
