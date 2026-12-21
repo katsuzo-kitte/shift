@@ -1,8 +1,19 @@
-// シフト希望：アプリとしてインストールするための Service Worker
+// シフトアプリ：アプリとしてインストールするための Service Worker
 // ・画面（index.html など）は毎回ネットから最新を取りに行き、圏外のときだけ保存してある画面を出す
 // ・GAS（script.google.com）への通信には一切さわらない
-const CACHE = "shift-app-v1";
-const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
+// ・スマホへの通知（Firebase）を受け取る
+const CACHE = "shift-app-v2";
+const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./firebase-config.js"];
+
+try {
+  importScripts("./firebase-config.js");
+  if (self.FIREBASE_CONFIG && self.FIREBASE_CONFIG.apiKey) {
+    importScripts("https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js",
+      "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js");
+    firebase.initializeApp(self.FIREBASE_CONFIG);
+    firebase.messaging();   // 画面を閉じているときの通知は、Firebase が自動で出します
+  }
+} catch (e) { /* 通知の設定がなくても、アプリはそのまま動く */ }
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => {}));
@@ -14,6 +25,16 @@ self.addEventListener("activate", (e) => {
     caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
+});
+
+// 通知を押したら、アプリを開く（もう開いていればそこへ）
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.FCM_MSG && e.notification.data.FCM_MSG.notification && e.notification.data.FCM_MSG.notification.click_action) || "./";
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+    for (const c of list) if ("focus" in c) return c.focus();
+    return self.clients.openWindow(url);
+  }));
 });
 
 self.addEventListener("fetch", (e) => {
