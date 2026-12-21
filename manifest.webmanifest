@@ -1,17 +1,32 @@
 {
-  "name": "金沢かつぞう シフト希望",
-  "short_name": "シフト希望",
-  "description": "シフト希望の提出",
+  "name": "金沢かつぞう スタッフ",
+  "short_name": "かつぞう",
+  "description": "シフト・お知らせ・朝礼シート・掲示板・マニュアル",
   "lang": "ja",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#f3f4f8",
+  "background_color": "#1c1410",
   "theme_color": "#0a1220",
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }

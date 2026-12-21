@@ -2,8 +2,8 @@
 // ・画面（index.html など）は毎回ネットから最新を取りに行き、圏外のときだけ保存してある画面を出す
 // ・GAS（script.google.com）への通信には一切さわらない
 // ・スマホへの通知（Firebase）を受け取る
-const CACHE = "shift-app-v2";
-const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./firebase-config.js"];
+const CACHE = "shift-app-v5";
+const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./apple-touch-icon.png", "./favicon.png", "./firebase-config.js"];
 
 try {
   importScripts("./firebase-config.js");
@@ -41,7 +41,7 @@ self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET" || new URL(req.url).origin !== self.location.origin) return;
   e.respondWith(
-    fetch(req).then((res) => {
+    fetch(req, { cache: "no-cache" }).then((res) => {   // 古い画面を使い回さないよう、毎回サーバーに確かめる
       if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
       return res;
     }).catch(() => caches.match(req).then((hit) => hit || (req.mode === "navigate" ? caches.match("./index.html") : undefined)))
