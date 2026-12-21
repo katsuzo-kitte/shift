@@ -496,6 +496,16 @@
   .adm-tab.on { background: var(--ind); }
   body.has-tabs { padding-bottom: 96px; }
   body.has-tabs #viewInput .spacer { height: 120px; }
+  /* 起動中の画面 */
+  #splash { display: none; position: fixed; inset: 0; z-index: 80; background: var(--bg, #f3f4f8); flex-direction: column; align-items: center; justify-content: center; gap: 22px; transition: opacity .25s; }
+  html.boot-wait #splash { display: flex; }
+  #splash.out { opacity: 0; pointer-events: none; }
+  #splash img { border-radius: 18px; box-shadow: 0 8px 24px -10px rgba(20, 30, 60, .35); }
+  .sp-bar { width: 96px; height: 3px; border-radius: 3px; background: rgba(43, 76, 126, .14); overflow: hidden; }
+  .sp-bar i { display: block; width: 40%; height: 100%; border-radius: 3px; background: var(--accent, #2b4c7e); animation: spbar 1.1s ease-in-out infinite; }
+  @keyframes spbar { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
+  /* シートの中のスクロールが、うしろの画面に伝わらないように */
+  .sheet, .sheet .sheet-list, .sheet .ed-body, #apBody { overscroll-behavior: contain; }
   /* 下のメニュー（浮いたガラスのカプセル。選ぶと印がすっと動く） */
   .tabs { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(12px + env(safe-area-inset-bottom)); width: min(468px, calc(100% - 24px)); z-index: 30;
     display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 6px; border-radius: 34px; border: 1px solid rgba(255,255,255,.8);
@@ -637,6 +647,11 @@
 </style>
 </head>
 <body>
+<div id="splash" aria-hidden="true"><img src="icon-192.png" alt="" width="72" height="72"><div class="sp-bar"><i></i></div></div>
+<script>
+  // ログイン済みで、前回アプリの画面を使っていた人は、最初からホームの形で待つ（シフト希望の画面を一瞬出さない）
+  (function () { try { if (localStorage.getItem("shift-request-session")) document.documentElement.classList.add("boot-wait"); } catch (e) {} })();
+</script>
 
 <!-- ===== 入力画面 ===== -->
 <div id="viewInput">
@@ -1077,7 +1092,15 @@
     window.scrollTo(0, 0);
     if (typeof appAfterShow === "function") appAfterShow(view);
   }
+  function hideSplash() {
+    var sp = $("splash");
+    if (!document.documentElement.classList.contains("boot-wait")) return;
+    sp.classList.add("out");
+    setTimeout(function () { document.documentElement.classList.remove("boot-wait"); sp.classList.remove("out"); }, 260);
+  }
+  setTimeout(hideSplash, 15000);   // 念のため（通信がとても遅いとき）
   function fatal(title, text, noRetry) {
+    hideSplash();
     $("loading").hidden = true; $("main").hidden = true; $("bar").hidden = true;
     $("fatal").hidden = false; $("fatalTitle").textContent = title; $("fatalText").textContent = text;
     $("btnRetry").hidden = !!noRetry;
@@ -1092,7 +1115,7 @@
     if (!API || API.indexOf("ここに") === 0) { fatal("初期設定が必要です", "index.html の API_URL に、GASのウェブアプリURL（…/exec）を貼り付けてください。", true); return; }
     // ログイン済みなら、画面データと同時に本人確認も始める（待ち時間を短くする）
     var sess0 = ls(LS_SESSION);
-    S.mePromise = sess0 ? request("POST", "action=me", { action: "me", sessionToken: sess0, withCurrent: "1" }).catch(function () { return null; }) : null;
+    S.mePromise = sess0 ? request("POST", "action=me", { action: "me", sessionToken: sess0, withCurrent: "1", withApp: "1" }).catch(function () { return null; }) : null;
     var cached = null;
     try { cached = PREVIEW ? null : JSON.parse(ls(LS_INIT) || "null"); } catch (e) { cached = null; }
     if (cached && cached.ok && cached.dates && cached.dates.length) applyInit(cached, true);
@@ -1463,9 +1486,14 @@
     note("info", "これまでの提出内容を確認しています…");
     $("btnNext").disabled = true;
     var pre = S.prefetch; S.prefetch = null;
-    var req = pre && pre.no === no ? Promise.resolve(pre) : (DATA.auth
-      ? request("POST", "action=current", authFields({ action: "current" }))
-      : request("GET", "action=current&no=" + encodeURIComponent(no)));
+    var wait = S.curWait; S.curWait = null;
+    var fetchCur = function () {
+      return DATA.auth ? request("POST", "action=current", authFields({ action: "current" }))
+        : request("GET", "action=current&no=" + encodeURIComponent(no));
+    };
+    var req = pre && pre.no === no ? Promise.resolve(pre)
+      : wait ? wait.then(function (c) { return c && c.no === no ? c : fetchCur(); })   // ログイン確認といっしょに届く分を待つ
+      : fetchCur();
     req.then(function (res) {
       if (token !== S.loadToken) return;
       $("btnNext").disabled = false;
@@ -1736,20 +1764,26 @@
     var sess = ls(LS_SESSION);
     if (!sess) { showLogin(); loadGsi(); return; }
     $("authCard").hidden = true; $("statusNote").innerHTML = "";
-    note("info", "ログインしています…");
-    var p = S.mePromise || request("POST", "action=me", { action: "me", sessionToken: sess, withCurrent: "1" });
+    var p = S.mePromise || request("POST", "action=me", { action: "me", sessionToken: sess, withCurrent: "1", withApp: "1" });
     S.mePromise = null;
+    var saved = appSaved(sess);
+    if (saved) {                          // 前回の内容ですぐに表示 → 届いたら最新に入れかえる
+      S.curWait = p.then(function (r) { return r && r.ok && r.current ? r.current : null; }, function () { return null; });
+      afterMe(saved);
+    } else note("info", "ログインしています…");
     p.then(function (res) {
       if (!res) throw new Error("network");
-      if (!res.ok) { ls(LS_SESSION, null); $("statusNote").innerHTML = ""; showLogin(); loadGsi(); return; }
-      if (res.current) S.prefetch = res.current;
+      if (!res.ok) { ls(LS_SESSION, null); appStop(); show("viewInput"); $("statusNote").innerHTML = ""; showLogin(); loadGsi(); return; }
+      if (res.current && !saved) S.prefetch = res.current;
       afterMe(res);
     }).catch(function () {
       $("statusNote").innerHTML = "";
+      if (saved) return;                  // 圏外でも、前回の内容で見られるのでそのまま
       showLogin("通信できませんでした。電波の良い場所でページを開き直してください。");
     });
   }
   function afterMe(res) {
+    hideSplash();
     var prevEmail = S.email, prevNo = S.staffNo;
     S.email = res.email;
     $("btnAdmin").hidden = !res.isAdmin;
@@ -1772,6 +1806,7 @@
     showForm(); selectStaff(res.staff); appStart(res);
   }
   function showLogin(text) {
+    hideSplash();
     $("authCard").hidden = false; $("btnWho").hidden = true; $("acctRow").hidden = true; $("btnSwap").hidden = true;
     $("formArea").hidden = true; $("bar").hidden = true; $("statusNote").innerHTML = "";
     if (text) $("authText").textContent = text;
@@ -1807,7 +1842,7 @@
   function onCredential(cred) {
     S.idToken = cred;
     $("authText").textContent = "確認しています…";
-    request("POST", "action=me", { action: "me", idToken: cred }).then(function (res) {
+    request("POST", "action=me", { action: "me", idToken: cred, withApp: "1" }).then(function (res) {
       if (!res.ok) { S.idToken = null; showLogin(res.message || "ログインできませんでした。"); return; }
       if (res.sessionToken) ls(LS_SESSION, res.sessionToken);
       afterMe(res);
@@ -2060,29 +2095,68 @@
   }
 
   // ---------- 起動（ログインのあと） ----------
+  // 前回の内容（すぐに画面を出すため）。ログインごとに分けて保存する
+  var LS_APP = "shift-app-saved";
+  function appSaved(sess) {
+    try {
+      var x = JSON.parse(localStorage.getItem(LS_APP) || "null");
+      if (!x || x.sess !== String(sess).slice(-12) || !x.me) return null;
+      x.me.app = { boot: x.boot, shifts: x.shifts }; x.me.fromSaved = true;
+      return x.me;
+    } catch (e) { return null; }
+  }
+  function appSave() {
+    try {
+      var sess = ls(LS_SESSION); if (!sess || !A.me) return;
+      localStorage.setItem(LS_APP, JSON.stringify({ sess: String(sess).slice(-12), me: A.me, boot: A.boot, shifts: A.shifts }));
+    } catch (e) {}
+  }
   function appStart(res) {
+    var again = !!A.started;
     A.features = (res && res.features) || [];
     A.isAdmin = !!(res && res.isAdmin);
-    if (!appOn()) { renderTabs(); return; }
+    A.me = res ? { ok: true, email: res.email, registered: res.registered, staff: res.staff, isAdmin: res.isAdmin, features: res.features } : null;
+    var app = (res && res.app) || {};
+    if (!appOn()) {
+      A.started = false; A.boot = null; A.shifts = null;
+      renderTabs(); $("ssegInput").innerHTML = "";
+      if (again) show("viewInput");
+      if (!res.fromSaved) appSave();
+      return;
+    }
+    A.started = true;
     $("btnSwap").hidden = true;
     $("btnSwapBack").hidden = true;
-    loadBoot();
-    if (has("calendar") || has("pay")) loadShifts();
-    if (has("home")) openHome(); else appAfterShow("viewInput");
-    appPushListen();
+    if (app.boot) { A.boot = app.boot; A.bootAt = res.fromSaved ? Date.now() - 50000 : Date.now(); } else if (!res.fromSaved) loadBoot();
+    if (app.shifts) { A.shifts = app.shifts; A.shiftsAt = res.fromSaved ? Date.now() - 240000 : Date.now(); } else if (!res.fromSaved && (has("calendar") || has("pay"))) loadShifts();
+    if (!res.fromSaved) appSave();
+    if (!again) {
+      if (has("home")) openHome(); else appAfterShow("viewInput");
+      appPushListen();
+    } else {
+      // 2回目（最新が届いたとき）：いま見ている画面はそのままで、中身だけ新しくする
+      renderTabs();
+      if (!$("viewHome").hidden) renderHome();
+      if (!$("viewShifts").hidden) renderShiftSub();
+      if (!$("viewMorning").hidden) renderMorning();
+      if (!tabsAvail().some(function (t) { return t[0] === A.tab; })) { if (has("home")) goTab("home"); else show("viewInput"); }
+    }
   }
   function appStop() {
+    try { localStorage.removeItem(LS_APP); } catch (e) {}
+    A.started = false; A.me = null;
     A.features = []; A.isAdmin = false; A.boot = null; A.shifts = null; A.sheets = {}; A.thumbs = {};
     $("tabbar").hidden = true; document.body.classList.remove("has-tabs");
     $("ssegInput").innerHTML = ""; $("ssegSwap").innerHTML = "";
   }
   function appRefreshMe() {
-    request("POST", "action=me", authFields({ action: "me" })).then(function (res) { if (res && res.ok) appStart(res); }).catch(function () {});
+    request("POST", "action=me", authFields({ action: "me", withApp: "1" })).then(function (res) { if (res && res.ok) appStart(res); }).catch(function () {});
   }
   function loadBoot() {
     return appReq("app_boot").then(function (res) {
       if (!res.ok) { if (res.code === "auth") authExpired(); return; }
-      A.boot = res; A.features = res.features || A.features; A.isAdmin = !!res.isAdmin;
+      A.boot = res; A.bootAt = Date.now(); A.features = res.features || A.features; A.isAdmin = !!res.isAdmin;
+      appSave();
       renderTabs();
       if (!$("viewHome").hidden) renderHome();
     }).catch(function () {});
@@ -2093,6 +2167,7 @@
     return appReq("app_shifts").then(function (res) {
       if (!res.ok) return null;
       A.shifts = res; A.shiftsAt = Date.now();
+      appSave();
       if (!$("viewHome").hidden) renderHome();
       if (!$("viewShifts").hidden) renderShiftSub();
       if (!$("viewMorning").hidden) renderMorning();
@@ -2122,7 +2197,7 @@
   function countHY(list) { return { h: list.filter(isHiru).length, y: list.filter(isYoru).length }; }
 
   // ---------- ホーム ----------
-  function openHome() { show("viewHome"); renderHome(); loadBoot(); if (has("calendar") || has("pay")) loadShifts(); }
+  function openHome() { show("viewHome"); renderHome(); if (!A.boot || Date.now() - (A.bootAt || 0) > 60000) loadBoot(); if (has("calendar") || has("pay")) loadShifts(); }
   function renderHome() {
     var t = new Date();
     $("homeDate").textContent = (t.getMonth() + 1) + "月" + t.getDate() + "日（" + DOWS.charAt(t.getDay()) + "）";
@@ -2863,21 +2938,34 @@
   $("btnBulk").addEventListener("click", function () { openEditor("bulk"); });
   $("edScrim").addEventListener("click", closeEditor);
   // ---- ボトムシートを下にスワイプして閉じる ----
+  // シートのどこを持っても、いちばん上までスクロールしてあれば下に引いて閉じられる
   function enableSwipeClose(sheet, scroller, close) {
-    var y0 = 0, dy = 0, t0 = 0, drag = false, maybe = false;
+    var y0 = 0, dy = 0, t0 = 0, drag = false, maybe = false, box = null;
+    function scrollBox(el) {
+      for (; el && el !== sheet; el = el.parentElement) {
+        if (el.scrollHeight > el.clientHeight + 1) {
+          var o = getComputedStyle(el).overflowY;
+          if (o === "auto" || o === "scroll" || el.tagName === "TEXTAREA") return el;
+        }
+      }
+      return null;
+    }
     function start(e) {
-      if (sheet.hidden || !sheet.classList.contains("show")) return;
-      var onHead = e.target.closest(".sheet-head");
-      if (onHead && e.target.closest("input,button")) onHead = null;
-      if (!onHead && scroller.scrollTop > 0) return;
-      y0 = e.touches[0].clientY; dy = 0; t0 = Date.now(); maybe = true; drag = !!onHead;
+      if (sheet.hidden || !sheet.classList.contains("show") || e.touches.length > 1) return;
+      if (e.target.closest(".viewer, input[type=range]")) return;   // 横にめくる写真などはそのまま
+      box = scrollBox(e.target);
+      if (box && box.scrollTop > 0) return;
+      y0 = e.touches[0].clientY; dy = 0; t0 = Date.now(); maybe = true; drag = false;
     }
     function move(e) {
       if (!maybe) return;
       dy = e.touches[0].clientY - y0;
       if (!drag) {
-        if (dy < 6 || scroller.scrollTop > 0) { if (dy < -6) maybe = false; return; }
+        if (dy < 0 || (box && box.scrollTop > 0)) { maybe = false; return; }   // 上に動かした＝中身のスクロール
+        if (e.cancelable) e.preventDefault();       // 最初の動きからシートが受け取る（画面の引っぱり更新などを防ぐ）
+        if (dy < 6) return;
         drag = true;
+        if (document.activeElement && sheet.contains(document.activeElement)) document.activeElement.blur();
       }
       if (dy < 0) dy = 0;
       sheet.classList.add("dragging");
@@ -2888,8 +2976,8 @@
       if (!maybe) return;
       maybe = false;
       sheet.classList.remove("dragging");
-      var fast = dy > 40 && (Date.now() - t0) < 250;
-      if (drag && (dy > 110 || fast)) { sheet.style.transform = ""; close(); }
+      var fast = dy > 30 && (Date.now() - t0) < 260;
+      if (drag && (dy > 90 || fast)) { sheet.style.transform = ""; close(); }
       else sheet.style.transform = "";
       drag = false; dy = 0;
     }
