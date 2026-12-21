@@ -806,6 +806,15 @@
   .zoom img { max-width: 100%; max-height: 100%; display: block; cursor: zoom-in; }
   .zoom.big .zbox { display: block; } .zoom.big img { max-width: none; max-height: none; width: 250%; cursor: zoom-out; }
   .zoom .zx { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: 12px; z-index: 1; border: 0; border-radius: 99px; padding: 10px 16px; font-weight: 700; font-size: 14px; color: #fff; background: rgba(0,0,0,.6); box-shadow: 0 0 0 1px rgba(255,255,255,.25); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  .linkrow { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 12px 14px; color: inherit; min-height: 64px; }
+  .linkrow .chev2 { font-size: 22px; }
+  .backbtn { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 14px 0 8px; margin: 0 0 6px -4px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); color: var(--ind-tx); font-size: 15px; font-weight: 700; box-shadow: var(--shadow); }
+  .backbtn[hidden] { display: none; }
+  .backbtn svg { width: 20px; height: 20px; }
+  /* 日本語の改行：単語の途中で折り返さない（文節で改行する）。見出しや真ん中寄せの文は行の長さをそろえる */
+  body { line-break: strict; word-break: auto-phrase; }
+  p, .mut, .ablank, .mempty, .card { text-wrap: pretty; }
+  .ablank, .mempty, h1, h2, h3, .sh, .tddone, .nxempty b { text-wrap: balance; }
   .mby { font-size: 12px; color: var(--muted); margin: 0 4px 8px; }
   .mempty { text-align: center; padding: 26px 18px; }
   .mempty .mico { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 16px; margin: 0 auto 10px; background: var(--ind-soft); color: var(--ind-tx); }
@@ -1066,7 +1075,7 @@
 <!-- ===== アプリ：確定シフト（カレンダー・シフト表・給料） ===== -->
 <div id="viewShifts" hidden>
   <div class="wrap">
-    <header class="top"><h1 class="period" id="shTitle">シフト</h1></header>
+    <header class="top"><button type="button" class="backbtn" id="shBack" data-act="payback" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 5 8 12 15 19"/></svg><span id="shBackLab">戻る</span></button><h1 class="period" id="shTitle">シフト</h1></header>
     <div id="ssegShifts"></div>
     <div id="shBody"></div>
     <div class="spacer"></div>
@@ -2184,6 +2193,7 @@
   function netErr() { dialog("通信できませんでした", "電波の良い場所で、もう一度お試しください。", "OK"); }
 
   var IC = {
+    yen: '<path d="M6 4l6 8 6-8"/><path d="M12 12v8M7 13h10M7 17h10"/>',
     home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
     shift: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
     morning: '<path d="M9 4h6v3H9z"/><path d="M9 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3"/><path d="M9 12l2 2 4-4"/>',
@@ -2543,7 +2553,9 @@
   function renderShiftSub() {
     var sub = A.sub;
     $("shTitle").textContent = sub === "pay" ? "給料・勤務時間" : "シフト";
-    $("ssegShifts").innerHTML = sub === "pay" ? '<button type="button" class="alink" style="padding:0;margin-top:-6px" data-act="request">‹ シフト</button>' : shiftSegHtml(sub);
+    $("ssegShifts").innerHTML = sub === "pay" ? "" : shiftSegHtml(sub);
+    $("shBack").hidden = sub !== "pay";
+    $("shBackLab").textContent = A.payFrom === "home" ? "ホーム" : A.payFrom === "sheet" ? "シフト表" : "カレンダー";
     liquid($("ssegShifts"));
     if (sub === "cal") renderCal();
     else if (sub === "sheet") renderAlbum();
@@ -2582,9 +2594,11 @@
     }
     html += "</div></div>";
     html += '<div class="card acard" style="margin-top:12px"><div class="shrow"><b>' + (me ? M + "月の自分のシフト" : "みんなのシフト") + "</b>" + (me ? '<b style="font-size:22px;color:var(--ind)">' + cnt + '<small style="font-size:13px">日</small></b>' : "") + '</div><div class="mut" style="margin-top:4px">'
-      + (me ? "色のついた日を押すと、その日のメンバーが見られます。" : "数字は昼と夜に入る人数。枠のついた日は自分も入る日です。") + "</div>"
-      + (ents.length ? "" : '<div class="mut" style="margin-top:6px">確定したシフトはまだありません。</div>') + "</div>";
-    if (has("pay")) html += '<button type="button" class="card paytile" data-act="pay" style="margin-top:0"><span><b>給料・勤務時間の目安</b><span class="mut" style="display:block">確定シフトから計算</span></span><span class="chev2">›</span></button>';
+      + (!ents.length ? "確定したシフトはまだありません。" : me ? "色のついた日を押すと、<br>その日のメンバーが見られます。" : "数字は昼と夜に入る人数。<br>枠のついた日は自分も入る日です。") + "</div></div>";
+    if (has("pay")) {
+      var pc = payCalc();
+      html += '<button type="button" class="card linkrow" data-act="pay"><span class="tile t-ind">' + svg(IC.yen) + '</span><span class="ibt"><b>給料・勤務時間</b><span class="mut one">' + pc.month + "月の目安 " + yen(pc.all.y) + "・" + hmin(pc.all.h) + '</span></span><span class="chev2" aria-hidden="true">›</span></button>';
+    }
     box.innerHTML = html;
     liquid(box);
   }
@@ -2754,7 +2768,7 @@
     if (s && s.photo) html += '<div class="card" style="padding:10px;margin-bottom:12px"><button type="button" class="mphoto" data-act="mphoto" aria-label="写真を大きく見る"><img id="mPhotoImg" alt="朝礼シートの写真" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="></button><div class="mut" style="font-size:12px;padding:6px 4px 0">押すと大きく見られます（もう一度押すと拡大）</div></div>';
     var future = A.mDate.getTime() > today0().getTime();
     if (s && s.by) html = '<div class="mby">' + esc(s.by) + " さんがのせました" + (s.at ? "・" + esc(String(s.at).slice(5, 16)) : "") + "</div>" + html;
-    if (!s) html += '<div class="card ablank mempty" style="margin-bottom:12px"><span class="mico">' + svg(IC.morning) + '</span><b style="color:var(--ink)">' + (future ? "まだこの日になっていません" : "まだ朝礼シートがありません") + "</b><br>" + (future ? "朝礼シートは、その日になるとのせられます。" : "紙の朝礼シートを写真に撮って、だれでものせられます。") + "</div>";
+    if (!s) html += '<div class="card ablank mempty" style="margin-bottom:12px"><span class="mico">' + svg(IC.morning) + '</span><b style="color:var(--ink)">' + (future ? "まだこの日になっていません" : "まだ朝礼シートがありません") + "</b><br>" + (future ? "朝礼シートは、<br>その日になるとのせられます。" : "紙の朝礼シートを写真に撮って、<br>だれでものせられます。") + "</div>";
     // その日のメンバー
     if (has("calendar") && A.shifts) {
       var list = dayList(A.mDate).slice().sort(function (a, b) { return hnum(a.start) - hnum(b.start); });
@@ -3045,7 +3059,12 @@
     else if (act === "request") { closeAp(); shiftGo("request"); }
     else if (act === "swap") { closeAp(); shiftGo("swap"); }
     else if (act === "cal") { closeAp(); shiftGo("cal"); }
-    else if (act === "pay") { closeAp(); shiftGo("pay"); }
+    else if (act === "pay") {
+      closeAp();
+      A.payFrom = !$("viewHome").hidden ? "home" : (!$("viewShifts").hidden && A.sub !== "pay" ? A.sub : (A.payFrom || "cal"));
+      shiftGo("pay");
+    }
+    else if (act === "payback") { if (A.payFrom === "home") openHome(); else shiftGo(A.payFrom || "cal"); }
     else if (act === "morning") openMorning();
     else if (act === "handoff") { A.bView = "handoff"; openBoard(); }
     else if (act === "notices") openNotices();
