@@ -15,7 +15,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="シフト希望">
+<meta name="apple-mobile-web-app-title" content="かつぞう">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -917,6 +917,22 @@
   .other-pick .tk { font-size: 14px; }
   .other-pick .tk[aria-pressed="true"], html[data-theme] .other-pick .tk[aria-pressed="true"] { background: var(--ind); border-color: var(--ind); color: #fff; }
   .btn.danger { color: var(--red-tx); border-color: var(--red-soft); }
+  .nset { padding: 2px 14px; margin-top: 8px; }
+  .nrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; border-top: 1px solid var(--line); font-size: 14.5px; font-weight: 600; }
+  .nrow:first-child { border-top: 0; }
+  .sw { appearance: none; -webkit-appearance: none; flex: none; width: 50px; height: 30px; border-radius: 99px; background: var(--line-2); position: relative; transition: background .2s; cursor: pointer; margin: 0; }
+  .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .2s; }
+  .sw:checked { background: var(--ok); } .sw:checked::after { transform: translateX(20px); }
+  .sw:focus-visible { outline: 2px solid var(--ind); outline-offset: 2px; }
+  .nsub { font-size: 12px; font-weight: 700; color: var(--muted); margin: 14px 4px 0; }
+  .nmust { display: inline-flex; align-items: center; gap: 4px; flex: none; font-size: 12.5px; font-weight: 700; color: var(--ok-tx); }
+  .nmust svg { width: 16px; height: 16px; }
+  .setnote { padding: 12px 14px; font-size: 13px; color: var(--ink-2); line-height: 1.6; }
+  .inbanner { position: fixed; left: 12px; right: 12px; top: calc(10px + env(safe-area-inset-top)); z-index: 96; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--ink); box-shadow: 0 12px 30px -10px rgba(0,0,0,.35); text-align: left; transform: translateY(-140%); transition: transform .3s cubic-bezier(.2,.8,.2,1); }
+  .inbanner.show { transform: none; }
+  .inbanner .ibic { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: var(--ind-soft); color: var(--ind-tx); flex: none; }
+  .inbanner .ibic svg { width: 20px; height: 20px; }
+  .inbanner .ibt { min-width: 0; flex: 1; display: flex; flex-direction: column; } .inbanner .ibt span { font-size: 13px; color: var(--muted); }
   .linkrow { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 12px 14px; color: inherit; min-height: 64px; }
   .linkrow .chev2 { font-size: 22px; }
   .backbtn { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 14px 0 8px; margin: 0 0 6px -4px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); color: var(--ind-tx); font-size: 15px; font-weight: 700; box-shadow: var(--shadow); }
@@ -2454,6 +2470,7 @@
     if (!again) {
       if (has("home")) openHome(); else appAfterShow("viewInput");
       appPushListen();
+      openFromUrl();
     } else {
       // 2回目（最新が届いたとき）：いま見ている画面はそのままで、中身だけ新しくする
       renderTabs();
@@ -2581,9 +2598,32 @@
       body.innerHTML = (app ? '<div class="setrow"><span class="hav big">' + avInner(myIconKey(), nameOnly(S.staffLabel || (A.isAdmin ? "店長" : ""))) + '</span><span class="ibt"><b>アイコン</b><span class="mut">ほかの人にも見えます</span></span><button type="button" class="abtn plain sm" data-act="iconset">変える</button></div>' : "")
         + '<div class="alabel" style="margin-top:' + (app ? 18 : 0) + 'px">画面の明るさ</div>'
         + '<div class="aseg lite" id="themeSeg">' + [["auto", "自動"], ["light", "ライト"], ["dark", "ダーク"]].map(function (x) { return '<button type="button" data-theme-v="' + x[0] + '" class="' + (t === x[0] ? "on" : "") + '">' + x[1] + "</button>"; }).join("") + "</div>"
-        + '<p class="mut" style="font-size:12px;margin:6px 4px 0">「自動」は、スマホの設定に合わせて切りかわります。この端末だけの設定です。</p>';
+        + '<p class="mut" style="font-size:12px;margin:6px 4px 0">「自動」は、スマホの設定に合わせて切りかわります。この端末だけの設定です。</p>'
+        + (app && has("push") ? '<div class="alabel" style="margin-top:20px">通知</div><div id="pushSet"><div class="skel" style="height:120px"></div></div>' : "");
       liquid(body);
     });
+    if (app && has("push")) loadPushSet();
+  }
+  function loadPushSet() {
+    appReq("app_push_prefs").then(function (r) { if (r && r.ok) { A.pushPrefs = r; renderPushSet(); } }).catch(function () { var el = $("pushSet"); if (el) el.innerHTML = '<div class="mut">読みこめませんでした</div>'; });
+  }
+  function renderPushSet() {
+    var el = $("pushSet"), r = A.pushPrefs; if (!el || !r) return;
+    var here = !!ls(LS_PUSH), html = "";
+    if (!fbConfig()) html += '<div class="card setnote">通知はまだ準備中です。準備ができると、ここでオンにできます。</div>';
+    else if (isIOS() && !isStandalone()) html += '<div class="card setnote">iPhone は、Safari の共有ボタンから「ホーム画面に追加」したアプリで開くと、通知を受け取れます。</div>';
+    else if (window.Notification && Notification.permission === "denied") html += '<div class="card setnote">この端末では通知がブロックされています。スマホの設定で、このアプリの通知を許可してください。</div>';
+    else if (!here) html += '<button type="button" class="abtn" data-act="pushon">この端末で通知を受け取る</button>';
+    var must = r.kinds.filter(function (k) { return k.must; }), opt = r.kinds.filter(function (k) { return !k.must; });
+    if (must.length) html += '<div class="nsub">シフトの通知（必ず届きます）</div><div class="card nset">' + must.map(function (k) {
+      return '<div class="nrow"><span>' + esc(k.label) + '</span><span class="nmust">' + svg(IC["控え"]) + "届く</span></div>";
+    }).join("") + "</div>";
+    if (opt.length) html += '<div class="nsub">そのほかの通知</div><div class="card nset">' + opt.map(function (k) {
+      return '<label class="nrow"><span>' + esc(k.label) + '</span><input type="checkbox" class="sw" data-pk="' + k.k + '"' + (k.on ? " checked" : "") + '></label>';
+    }).join("") + "</div>";
+    html += '<p class="mut" style="font-size:12px;margin:6px 4px 0">そのほかの通知のオン・オフは、どの端末でも同じです。</p>';
+    if (here) html += '<button type="button" class="linkbtn" style="margin-top:8px" data-act="pushoff">この端末の通知をやめる</button>';
+    el.innerHTML = html;
   }
 
   // ===== アイコン（顔写真など。最初に1回、必ず設定してもらう） =====
@@ -2720,6 +2760,11 @@
       liquid(body);
     });
   }
+  document.addEventListener("change", function (ev) {
+    var t = ev.target; if (!t || !t.getAttribute || !t.getAttribute("data-pk")) return;
+    var off = Array.prototype.filter.call(document.querySelectorAll("[data-pk]"), function (x) { return !x.checked; }).map(function (x) { return x.getAttribute("data-pk"); });
+    appReq("app_push_prefs_save", { off: JSON.stringify(off) }).then(function (r) { if (r && r.ok) A.pushPrefs = r; else { t.checked = !t.checked; failed(r); } }).catch(function () { t.checked = !t.checked; netErr(); });
+  });
   function catRead() { Array.prototype.forEach.call(document.querySelectorAll("[data-ci]"), function (el) { catList()[+el.getAttribute("data-ci")] = el.value; }); }
 
   function homeTodos() {
@@ -3291,8 +3336,8 @@
         if (failed(res)) return;
         ls(LS_PUSH, token);
         if (A.boot) A.boot.pushOn = true;
-        renderHome(); appPushListen();
-        dialog("通知をオンにしました", "お知らせ・シフトの確定・締切・明日のシフトが、スマホに届きます。", "OK");
+        renderHome(); appPushListen(); renderPushSet();
+        dialog("通知をオンにしました", "届く通知の種類は、ホーム右上のアイコン →「設定」で選べます。", "OK");
       }).catch(function (e) {
         if (e && e.message === "denied") dialog("通知が許可されませんでした", "スマホの設定で通知を許可してから、もう一度「オンにする」を押してください。", "OK");
         else dialog("通知をオンにできませんでした", "電波の良い場所で、もう一度お試しください。\n(" + (e && e.message ? e.message : e) + ")", "OK");
@@ -3303,11 +3348,42 @@
     A.pushListening = true;
     fbLoad().then(function () {
       firebase.messaging().onMessage(function (m) {
-        var n = (m && m.notification) || {};
+        var n = (m && m.notification) || {}, link = (m && m.fcmOptions && m.fcmOptions.link) || "";
+        var open = (link.match(/[?&]open=([a-z]+)/) || [])[1] || "";
         loadBoot();
-        dialog(n.title || "お知らせ", n.body || "", "OK");
+        inBanner(n.title || "お知らせ", n.body || "", open);
       });
     }).catch(function () { A.pushListening = false; });
+  }
+  // アプリを開いているときに届いた通知：上から小さく出す（押すとその画面へ。5秒で消える）
+  function inBanner(title, body, open) {
+    var old = $("inBanner"); if (old) old.remove();
+    var b = document.createElement("button");
+    b.type = "button"; b.id = "inBanner"; b.className = "inbanner";
+    b.innerHTML = '<span class="ibic">' + svg(IC.bell) + '</span><span class="ibt"><b class="one">' + esc(title) + '</b><span class="one">' + esc(body) + "</span></span>";
+    b.addEventListener("click", function () { b.remove(); openFromPush(open); });
+    document.body.appendChild(b);
+    requestAnimationFrame(function () { b.classList.add("show"); });
+    setTimeout(function () { b.classList.remove("show"); setTimeout(function () { b.remove(); }, 300); }, 5000);
+  }
+  // 通知の種類に合わせた画面を開く
+  function openFromPush(open) {
+    if (!open || !appOn()) return;
+    closeAp();
+    if (open === "cal" && has("calendar")) shiftGo("cal");
+    else if (open === "swap" && has("swap")) shiftGo("swap");
+    else if (open === "request") { if (has("home")) shiftGo("request"); else show("viewInput"); }
+    else if (open === "notices") { if (has("home")) openHome(); openNotices(); }
+    else if (open === "morning" && has("morning")) goTab("morning");
+    else if (open === "board" && has("board")) goTab("board");
+    else if (open === "admin" && A.isAdmin) openAdmin();
+  }
+  // 通知を押してアプリが開いたとき（アドレスに ?open=○○ がつく）
+  function openFromUrl() {
+    var m = location.search.match(/[?&]open=([a-z]+)/);
+    if (!m) return;
+    try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
+    setTimeout(function () { openFromPush(m[1]); }, 50);
   }
 
   // ---------- 押したときの動き（まとめて受ける） ----------
@@ -3354,6 +3430,11 @@
     if (d.themeV) { applyTheme(d.themeV); Array.prototype.forEach.call(document.querySelectorAll("#themeSeg button"), function (x) { x.classList.toggle("on", x.getAttribute("data-theme-v") === d.themeV); }); liquid($("themeSeg").parentNode); return; }
     if (act === "close") closeAp();
     else if (act === "settings") openSettings();
+    else if (act === "pushon") enablePush();
+    else if (act === "pushoff") {
+      var tk = ls(LS_PUSH);
+      appReq("app_push_off", { token: tk || "" }).then(function () { ls(LS_PUSH, null); if (A.boot) A.boot.pushOn = false; renderPushSet(); renderHome(); toast("この端末の通知をやめました"); }).catch(netErr);
+    }
     else if (act === "hist1") openHistory(true);
     else if (act === "histall") openHistory(false);
     else if (act === "catk") { catRead(); A.catEdit.kind = d.k; renderCats(); }
