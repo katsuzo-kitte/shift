@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>
   // 画面の明るさ（自動／ライト／ダーク）。この端末に保存
-  (function () { try { var t = localStorage.getItem("shift-app-theme"); if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t); } catch (e) {} })();
+  (function () { var t = "light"; try { t = localStorage.getItem("shift-app-theme") || "light"; } catch (e) {} if (t !== "auto") document.documentElement.setAttribute("data-theme", t === "dark" ? "dark" : "light"); })();
 </script>
 <meta name="theme-color" content="#f3f4f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e1015" media="(prefers-color-scheme: dark)">
@@ -887,7 +887,9 @@
   .who .avatar { width: 42px; height: 42px; font-size: 16px; }
   .who-label { font-size: 11px; } .who-name { font-size: 16px; }
   .acct-row { margin: 6px 4px 0; }
-.hlogbox { max-height: min(330px, 44vh); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; border: 1px solid var(--line); border-radius: 14px; padding: 4px 12px; background: var(--surface);
+.appver { text-align: center; font-size: 12px; color: var(--muted); margin: 26px 0 4px; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+  .sp-ver { position: absolute; bottom: calc(22px + env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; font-size: 11.5px; color: var(--muted); letter-spacing: .04em; }
+  .hlogbox { max-height: min(330px, 44vh); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; border: 1px solid var(--line); border-radius: 14px; padding: 4px 12px; background: var(--surface);
  }
   .hlogbox.fade { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 28px, #000 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 28px, #000 100%); }
   .hmore { font-size: 12px; margin: 2px 4px 8px; }
@@ -997,7 +999,7 @@
 </style>
 </head>
 <body>
-<div id="splash" aria-hidden="true"><img src="icon-192.png" alt="" width="72" height="72"><div class="sp-bar"><i></i></div><p id="spNote" hidden>読み込みに時間がかかっています…</p></div>
+<div id="splash" aria-hidden="true"><img src="icon-192.png" alt="" width="72" height="72"><div class="sp-bar"><i></i></div><p id="spNote" hidden>読み込みに時間がかかっています…</p><span class="sp-ver" id="spVer">ver.1.13</span></div>
 <script>
   // ログイン済みで、前回アプリの画面を使っていた人は、最初からホームの形で待つ（シフト希望の画面を一瞬出さない）
   (function () { try { if (localStorage.getItem("shift-request-session")) document.documentElement.classList.add("boot-wait"); } catch (e) {} })();
@@ -2616,17 +2618,22 @@
     return '<span class="pchart" aria-hidden="true">' + h + "</span>";
   }
   // ===== 画面の明るさ（この端末に保存） =====
+  // ===== バージョン（直したら数字を上げる）=====
+  var APP_VERSION = "1.13";
+  try { document.getElementById("spVer").textContent = "ver." + APP_VERSION; } catch (e) {}
   var LS_THEME = "shift-app-theme";
-  function themeNow() { var t = ls(LS_THEME); return t === "light" || t === "dark" ? t : "auto"; }
+  // 何も選んでいなければライト。「自動」を選んだときだけスマホの設定に合わせる
+  function themeNow() { var t = ls(LS_THEME); return t === "dark" || t === "auto" ? t : "light"; }
   function applyTheme(t) {
     if (t === "light" || t === "dark") { document.documentElement.setAttribute("data-theme", t); ls(LS_THEME, t); }
-    else { document.documentElement.removeAttribute("data-theme"); ls(LS_THEME, null); }
+    else { t = "auto"; document.documentElement.removeAttribute("data-theme"); ls(LS_THEME, "auto"); }
     var metas = document.querySelectorAll('meta[name="theme-color"]');
     if (metas.length === 2) {
       metas[0].setAttribute("content", t === "dark" ? "#0e1015" : "#f3f4f7");
       metas[1].setAttribute("content", t === "light" ? "#f3f4f7" : "#0e1015");
     }
   }
+  try { applyTheme(themeNow()); } catch (e) {}
   function openSettings() {
     var t = themeNow(), app = appOn();
     openAp("設定", function (body) {
@@ -2634,7 +2641,8 @@
         + '<div class="alabel" style="margin-top:' + (app ? 18 : 0) + 'px">画面の明るさ</div>'
         + '<div class="aseg lite" id="themeSeg">' + [["auto", "自動"], ["light", "ライト"], ["dark", "ダーク"]].map(function (x) { return '<button type="button" data-theme-v="' + x[0] + '" class="' + (t === x[0] ? "on" : "") + '">' + x[1] + "</button>"; }).join("") + "</div>"
         + '<p class="mut" style="font-size:12px;margin:6px 4px 0">「自動」は、スマホの設定に合わせて切りかわります。この端末だけの設定です。</p>'
-        + (app && has("push") ? '<div class="alabel" style="margin-top:20px">通知</div><div id="pushSet"><div class="skel" style="height:120px"></div></div>' : "");
+        + (app && has("push") ? '<div class="alabel" style="margin-top:20px">通知</div><div id="pushSet"><div class="skel" style="height:120px"></div></div>' : "")
+        + '<p class="appver">金沢かつぞう スタッフ　ver.' + APP_VERSION + '</p>';
       liquid(body);
     });
     if (app && has("push")) loadPushSet();
