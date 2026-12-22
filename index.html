@@ -999,7 +999,7 @@
 </style>
 </head>
 <body>
-<div id="splash" aria-hidden="true"><img src="icon-192.png" alt="" width="72" height="72"><div class="sp-bar"><i></i></div><p id="spNote" hidden>読み込みに時間がかかっています…</p><span class="sp-ver" id="spVer">ver.1.13</span></div>
+<div id="splash" aria-hidden="true"><img src="icon-192.png" alt="" width="72" height="72"><div class="sp-bar"><i></i></div><p id="spNote" hidden>読み込みに時間がかかっています…</p><span class="sp-ver" id="spVer">ver.1.09</span></div>
 <script>
   // ログイン済みで、前回アプリの画面を使っていた人は、最初からホームの形で待つ（シフト希望の画面を一瞬出さない）
   (function () { try { if (localStorage.getItem("shift-request-session")) document.documentElement.classList.add("boot-wait"); } catch (e) {} })();
@@ -2619,7 +2619,7 @@
   }
   // ===== 画面の明るさ（この端末に保存） =====
   // ===== バージョン（直したら数字を上げる）=====
-  var APP_VERSION = "1.13";
+  var APP_VERSION = "1.09";
   try { document.getElementById("spVer").textContent = "ver." + APP_VERSION; } catch (e) {}
   var LS_THEME = "shift-app-theme";
   // 何も選んでいなければライト。「自動」を選んだときだけスマホの設定に合わせる
