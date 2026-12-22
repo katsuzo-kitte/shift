@@ -644,8 +644,11 @@
   .rdn { font-weight: 800; font-size: 16px; white-space: nowrap; } .rdn small { font-size: 12px; color: var(--muted); font-weight: 700; }
   .rdb { flex: 1; height: 8px; border-radius: 4px; background: var(--fill); overflow: hidden; } .rdb i { display: block; height: 100%; background: var(--ind); }
   .rdg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 4px 0 12px; font-size: 14px; } .rdg b { display: block; font-size: 12px; color: var(--muted); margin-bottom: 2px; }
-  .mphoto { display: block; width: 100%; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: var(--fill); max-height: 360px; }
-  .mphoto img { width: 100%; display: block; object-fit: cover; object-position: top; }
+  .mphoto { display: block; width: 100%; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: var(--fill); position: relative; min-height: 120px; }
+  .mphoto img { width: 100%; height: auto; display: block; }
+  .mphoto img.loading { opacity: 0; min-height: 320px; }
+  .mphoto .mload { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 13px; font-weight: 600; }
+  .mphoto .mload[hidden] { display: none; }
   .ms ul { margin: 6px 0 0; padding-left: 20px; } .ms li { margin: 4px 0; }
   .dnav { display: flex; align-items: center; justify-content: space-between; }
   .hrow { padding: 12px 0; border-top: 1px solid var(--line); } .hrow:first-child { border-top: 0; }
@@ -924,6 +927,22 @@
   .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .2s; }
   .sw:checked { background: var(--ok); } .sw:checked::after { transform: translateX(20px); }
   .sw:focus-visible { outline: 2px solid var(--ind); outline-offset: 2px; }
+  .pset { padding: 0 14px; margin-top: 8px; }
+  .prow { display: flex; align-items: center; gap: 12px; min-height: 58px; border-top: 1px solid var(--line); }
+  .prow:first-child { border-top: 0; }
+  .prow.head { min-height: 68px; }
+  .prow .ibt { flex: 1; min-width: 0; display: flex; flex-direction: column; } .prow .ibt b { font-size: 15px; } .prow .ibt .mut { font-size: 12px; }
+  .plab { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 600; }
+  .ptile { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; flex: none; }
+  .ptile svg { width: 18px; height: 18px; }
+  .ptile.c-red { background: var(--red-soft); color: var(--red-tx); } .ptile.c-amb { background: var(--amb-soft2); color: var(--amb-tx); }
+  .ptile.c-ind { background: var(--ind-soft); color: var(--ind-tx); } .ptile.c-grn { background: var(--ok-soft); color: var(--ok-tx); }
+  .ptile.c-gray { background: var(--fill); color: var(--muted); }
+  .pstate { flex: none; font-size: 12.5px; font-weight: 800; padding: 5px 11px; border-radius: 99px; }
+  .pstate.on { background: var(--ok-soft); color: var(--ok-tx); }
+  .prow .abtn.sm { flex: none; width: auto; padding: 0 14px; min-height: 36px; font-size: 13.5px; margin: 0; }
+  .pfoot { display: flex; gap: 6px; align-items: flex-start; font-size: 12px; color: var(--muted); margin: 8px 4px 0; line-height: 1.55; }
+  .pfoot svg { width: 14px; height: 14px; flex: none; margin-top: 2px; color: var(--ok-tx); }
   .nsub { font-size: 12px; font-weight: 700; color: var(--muted); margin: 14px 4px 0; }
   .nmust { display: inline-flex; align-items: center; gap: 4px; flex: none; font-size: 12.5px; font-weight: 700; color: var(--ok-tx); }
   .nmust svg { width: 16px; height: 16px; }
@@ -2609,20 +2628,22 @@
   }
   function renderPushSet() {
     var el = $("pushSet"), r = A.pushPrefs; if (!el || !r) return;
-    var here = !!ls(LS_PUSH), html = "";
-    if (!fbConfig()) html += '<div class="card setnote">通知はまだ準備中です。準備ができると、ここでオンにできます。</div>';
-    else if (isIOS() && !isStandalone()) html += '<div class="card setnote">iPhone は、Safari の共有ボタンから「ホーム画面に追加」したアプリで開くと、通知を受け取れます。</div>';
-    else if (window.Notification && Notification.permission === "denied") html += '<div class="card setnote">この端末では通知がブロックされています。スマホの設定で、このアプリの通知を許可してください。</div>';
-    else if (!here) html += '<button type="button" class="abtn" data-act="pushon">この端末で通知を受け取る</button>';
-    var must = r.kinds.filter(function (k) { return k.must; }), opt = r.kinds.filter(function (k) { return !k.must; });
-    if (must.length) html += '<div class="nsub">シフトの通知（必ず届きます）</div><div class="card nset">' + must.map(function (k) {
-      return '<div class="nrow"><span>' + esc(k.label) + '</span><span class="nmust">' + svg(IC["控え"]) + "届く</span></div>";
-    }).join("") + "</div>";
-    if (opt.length) html += '<div class="nsub">そのほかの通知</div><div class="card nset">' + opt.map(function (k) {
-      return '<label class="nrow"><span>' + esc(k.label) + '</span><input type="checkbox" class="sw" data-pk="' + k.k + '"' + (k.on ? " checked" : "") + '></label>';
-    }).join("") + "</div>";
-    html += '<p class="mut" style="font-size:12px;margin:6px 4px 0">そのほかの通知のオン・オフは、どの端末でも同じです。</p>';
-    if (here) html += '<button type="button" class="linkbtn" style="margin-top:8px" data-act="pushoff">この端末の通知をやめる</button>';
+    var here = !!ls(LS_PUSH), why = "", right = "";
+    if (!fbConfig()) why = "まだ準備中です";
+    else if (isIOS() && !isStandalone()) why = "ホーム画面に追加したアプリで開くと使えます";
+    else if (window.Notification && Notification.permission === "denied") why = "スマホの設定で、このアプリの通知を許可してください";
+    if (here) right = '<span class="pstate on">オン</span>';
+    else if (!why) right = '<button type="button" class="abtn sm" data-act="pushon">オンにする</button>';
+    var ICK = { notice: ["店長から", "c-red"], morning: ["morning", "c-amb"], board: ["board", "c-ind"], comment: ["board", "c-grn"], summary: ["まとめ", "c-ind"] };
+    var opt = r.kinds.filter(function (k) { return !k.must; });
+    var html = '<div class="card pset">'
+      + '<div class="prow head"><span class="ptile ' + (here ? "c-grn" : "c-gray") + '">' + svg(IC.bell) + '</span><span class="ibt"><b>この端末の通知</b><span class="mut">' + (here ? "このスマホに届きます" : esc(why || "まだオフです")) + "</span></span>" + right + "</div>"
+      + opt.map(function (k) {
+        var ic = ICK[k.k] || ["bell", "c-ind"];
+        return '<label class="prow"><span class="ptile ' + ic[1] + '">' + svg(IC[ic[0]]) + '</span><span class="plab">' + esc(k.label) + '</span><input type="checkbox" class="sw" data-pk="' + k.k + '"' + (k.on ? " checked" : "") + "></label>";
+      }).join("") + "</div>"
+      + '<p class="pfoot">' + svg(IC["控え"]) + "<span>シフトの確定・明日のシフト・希望の出し忘れ・交代は、オフにできません（必ず届きます）。</span></p>"
+      + (here ? '<button type="button" class="linkbtn" style="margin:2px 4px 0" data-act="pushoff">この端末の通知をやめる</button>' : "");
     el.innerHTML = html;
   }
 
@@ -3092,20 +3113,25 @@
       if (A.mDate !== d) return;
       if (!res.ok) { $("mBody").innerHTML = '<div class="card ablank">' + esc(res.message || "") + "</div>"; return; }
       A.morning = res; renderMorning();
-      if (res.sheet && res.sheet.photo) loadPhoto(res.sheet.photo, "mPhotoImg");
+      if (res.sheet && res.sheet.photo) loadPhoto(res.sheet.view || res.sheet.photo, "mPhotoImg");
     }).catch(function () { $("mBody").innerHTML = '<div class="card ablank">通信できませんでした</div>'; });
   }
   function loadPhoto(id, imgId) {
-    var put = function (data) { var el = $(imgId); if (el) el.src = data; };
+    var note = function (t) { var el = $(imgId + "Note"); if (el) { el.textContent = t; el.hidden = !t; } };
+    var put = function (data) { var el = $(imgId); if (el) { el.src = data; el.classList.remove("loading"); } note(""); };
     if (A.photos[id]) { put(A.photos[id]); return; }
-    appReq("app_photo", { id: id }).then(function (res) { if (res.ok) { A.photos[id] = res.data; put(res.data); } }).catch(function () {});
+    note("写真を読みこんでいます…");
+    appReq("app_photo", { id: id }, 120000).then(function (res) {
+      if (res && res.ok) { A.photos[id] = res.data; put(res.data); }
+      else note("写真を読みこめませんでした。押すと、もう一度読みこみます");
+    }).catch(function () { note("写真を読みこめませんでした。押すと、もう一度読みこみます"); });
   }
   function renderMorning() {
     var m = A.morning; if (!m || $("viewMorning").hidden) return;
     var s = m.sheet, html = "";
-    if (s && s.photo) html += '<div class="card" style="padding:10px;margin-bottom:12px"><button type="button" class="mphoto" data-act="mphoto" aria-label="写真を大きく見る"><img id="mPhotoImg" alt="朝礼シートの写真" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="></button><div class="mut" style="font-size:12px;padding:6px 4px 0">押すと大きく見られます（もう一度押すと拡大）</div></div>';
+    if (s && s.photo) html += '<div class="card" style="padding:10px;margin-bottom:12px"><button type="button" class="mphoto" data-act="mphoto" aria-label="写真を大きく見る"><img id="mPhotoImg" class="' + (A.photos[s.view || s.photo] ? "" : "loading") + '" alt="朝礼シートの写真" src="' + (A.photos[s.view || s.photo] || "data:image/gif;base64,R0lGODlhAQABAAAAACw=") + '"><span class="mload" id="mPhotoImgNote" hidden></span></button><div class="mut" style="font-size:12px;padding:6px 4px 0">押すと画面いっぱいで見られます</div></div>';
     var future = A.mDate.getTime() > today0().getTime();
-    if (s && s.by) html = '<div class="mby">' + esc(s.by) + " さんがのせました" + (s.at ? "・" + esc(String(s.at).slice(5, 16)) : "") + "</div>" + html;
+    if (s && s.by) html = '<div class="mby">' + esc(s.by) + " さんがのせました" + (s.at ? "・" + esc(s.at) : "") + "</div>" + html;
     if (!s) html += '<div class="card ablank mempty" style="margin-bottom:12px"><span class="mico">' + svg(IC.morning) + '</span><b style="color:var(--ink)">' + (future ? "まだこの日になっていません" : "まだ朝礼シートがありません") + "</b><br>" + (future ? "朝礼シートは、<br>その日になるとのせられます。" : "紙の朝礼シートを写真に撮って、<br>だれでものせられます。") + "</div>";
     // その日のメンバー
     if (has("calendar") && A.shifts) {
@@ -3144,7 +3170,7 @@
     A.mDraftPhoto = null;
     openAp(mdj(A.mDate) + "の朝礼シート", function (body) {
       body.innerHTML = '<p class="mut" style="margin:0 0 10px;font-size:13px">紙の朝礼シートを写真に撮ってのせます。写真はそのままの画質でのせます。</p>'
-        + '<img id="mDraftImg" alt="" style="width:100%;border-radius:12px;margin-bottom:8px' + (s.photo ? "" : ";display:none") + '" src="' + (s.photo && A.photos[s.photo] ? A.photos[s.photo] : "") + '">'
+        + '<img id="mDraftImg" alt="" style="width:100%;border-radius:12px;margin-bottom:8px' + (s.photo ? "" : ";display:none") + '" src="' + (s.photo && A.photos[s.view || s.photo] ? A.photos[s.view || s.photo] : "") + '">'
         + '<label class="abtn plain upl">' + (s.photo ? "写真を撮り直す・選び直す" : "写真を撮る・選ぶ") + '<input type="file" accept="image/*" id="mFile" class="vh"></label>'
         + (ymd(A.mDate) === ymd(today0()) && !s.photo ? '<p class="mut" style="font-size:12px;margin:8px 0 0">のせると、今日入る人のスマホに知らせます。</p>' : "")
         + (A.isAdmin && ymd(A.mDate) === ymd(today0()) && s.photo ? '<label style="display:flex;gap:10px;align-items:center;margin-top:8px;min-height:44px"><input type="checkbox" id="mNotify" style="width:22px;height:22px"> のせ直したことを、今日入る人のスマホに知らせる</label>' : "")
@@ -3477,12 +3503,12 @@
       closeAp(); renderPay(); if (!$("viewHome").hidden) renderHome();
     }
     else if (act === "mcheck") { b.disabled = true; appReq("app_morning_check", { date: ymd(A.mDate) }).then(function (r) { if (!failed(r)) { A.morning.checked = true; renderMorning(); loadBoot(); } }).catch(function () { b.disabled = false; netErr(); }); }
-    else if (act === "mphoto") { var s = A.morning && A.morning.sheet; if (s && A.photos[s.photo]) openZoom(A.photos[s.photo]); }
+    else if (act === "mphoto") { var s = A.morning && A.morning.sheet, vid = s && (s.view || s.photo); if (!vid) return; if (A.photos[vid]) openZoom(A.photos[vid]); else loadPhoto(vid, "mPhotoImg"); }
     else if (act === "medit") { if (A.mDate.getTime() <= today0().getTime()) openMorningEdit(); }
     else if (act === "msave") {
       if (!A.mDraftPhoto && !(A.morning && A.morning.sheet && A.morning.sheet.photo)) { dialog("写真を選んでください", "", "OK"); return; }
       var mp = { date: ymd(A.mDate), notify: $("mNotify") ? $("mNotify").checked : false };
-      if (A.mDraftPhoto) mp.photo = A.mDraftPhoto;
+      if (A.mDraftPhoto) { mp.photo = A.mDraftPhoto; if (A.mDraftView) mp.view = A.mDraftView; }
       b.disabled = true; b.textContent = "のせています…";
       appReq("app_morning_save", mp, 180000).then(function (r) { if (failed(r)) { b.disabled = false; b.textContent = "のせる"; return; } if (mp.photo && r.photo) A.photos[r.photo] = mp.photo; closeAp(); loadMorning(); loadBoot(); }).catch(function () { b.disabled = false; b.textContent = "のせる"; netErr(); });
     }
@@ -3511,7 +3537,12 @@
     if (id !== "mFile" && id !== "manFile") return;
     var f = ev.target.files && ev.target.files[0]; if (!f) return;
     (id === "mFile" ? readOriginal(f) : shrinkPhoto(f, 1400)).then(function (data) {
-      if (id === "mFile") { A.mDraftPhoto = data; var im = $("mDraftImg"); im.src = data; im.style.display = ""; if ($("mSave")) $("mSave").disabled = false; }
+      if (id === "mFile") {
+        A.mDraftPhoto = data; A.mDraftView = null;
+        var im = $("mDraftImg"); im.src = data; im.style.display = "";
+        if ($("mSave")) { $("mSave").disabled = true; $("mSave").textContent = "準備しています…"; }
+        shrinkPhoto(f, 2400, 0.9).then(function (v) { A.mDraftView = v; }).catch(function () {}).then(function () { if ($("mSave")) { $("mSave").disabled = false; $("mSave").textContent = "のせる"; } });
+      }
       else { A.manDraft.photo = data; var im2 = $("manDraftImg"); im2.src = data; im2.style.display = ""; }
     }).catch(function () { dialog("写真を読めませんでした", "別の写真で試してください。", "OK"); });
   });
