@@ -2,7 +2,7 @@
 // ・画面（index.html など）は毎回ネットから最新を取りに行き、圏外のときだけ保存してある画面を出す
 // ・GAS（script.google.com）への通信には一切さわらない
 // ・スマホへの通知（Firebase）を受け取る
-const CACHE = "shift-app-1.10";   // index.html の APP_VERSION と同じ数字にする
+const CACHE = "shift-app-1.11";   // index.html の APP_VERSION と同じ数字にする
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./apple-touch-icon.png", "./favicon.png", "./badge-96.png", "./firebase-config.js"];
 
 try {

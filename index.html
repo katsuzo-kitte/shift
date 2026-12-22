@@ -1000,7 +1000,7 @@
 </style>
 </head>
 <body>
-<div id="splash" aria-hidden="true"><img src="icon-192.png" alt="" width="72" height="72"><div class="sp-bar"><i></i></div><p id="spNote" hidden>読み込みに時間がかかっています…</p><span class="sp-ver" id="spVer">ver.1.10</span></div>
+<div id="splash" aria-hidden="true"><img src="icon-192.png" alt="" width="72" height="72"><div class="sp-bar"><i></i></div><p id="spNote" hidden>読み込みに時間がかかっています…</p><span class="sp-ver" id="spVer">ver.1.11</span></div>
 <script>
   // ログイン済みで、前回アプリの画面を使っていた人は、最初からホームの形で待つ（シフト希望の画面を一瞬出さない）
   (function () { try { if (localStorage.getItem("shift-request-session")) document.documentElement.classList.add("boot-wait"); } catch (e) {} })();
@@ -2541,15 +2541,19 @@
   function loadShifts(force) {
     if (!has("calendar") && !has("pay")) return Promise.resolve(null);
     if (!force && A.shifts && Date.now() - A.shiftsAt < 300000) return Promise.resolve(A.shifts);
-    return appReq("app_shifts").then(function (res) {
-      if (!res.ok) return null;
+    if (A.shLoading) return A.shLoading;
+    A.shErr = false;
+    A.shLoading = appReq("app_shifts", null, 45000).then(function (res) {
+      A.shLoading = null;
+      if (!res || !res.ok) { if (!A.shifts) { A.shErr = true; if (!$("viewHome").hidden) renderHome(); } return null; }
       A.shifts = res; A.shiftsAt = Date.now();
       appSave();
       if (!$("viewHome").hidden) renderHome();
       if (!$("viewShifts").hidden) renderShiftSub();
       if (!$("viewMorning").hidden) renderMorning();
       return res;
-    }).catch(function () { return null; });
+    }).catch(function () { A.shLoading = null; if (!A.shifts) { A.shErr = true; if (!$("viewHome").hidden) renderHome(); } return null; });
+    return A.shLoading;
   }
 
   // ---------- 確定シフトの道具 ----------
@@ -2620,7 +2624,7 @@
   }
   // ===== 画面の明るさ（この端末に保存） =====
   // ===== バージョン（直したら数字を上げる）=====
-  var APP_VERSION = "1.10";
+  var APP_VERSION = "1.11";
   try { document.getElementById("spVer").textContent = "ver." + APP_VERSION; } catch (e) {}
   var LS_THEME = "shift-app-theme";
   // 何も選んでいなければライト。「自動」を選んだときだけスマホの設定に合わせる
@@ -2848,7 +2852,12 @@
     return out;
   }
   function nextCardsHtml() {
-    if (!A.shifts) return '<div class="skel" style="height:200px;border-radius:20px"></div>';
+    if (!A.shifts) {
+      // 読みこめなかったら、ずっと待たせずに「もう一度」を出す
+      if (A.shErr) return '<button type="button" class="nxempty" data-act="shretry"><span class="ico">' + svg(IC.shift) + '</span><span class="t"><b>シフトを読みこめませんでした</b>押すと、もう一度読みこみます</span><span class="go" aria-hidden="true">↻</span></button>';
+      if (!A.shLoading) setTimeout(function () { loadShifts(); }, 0);
+      return '<div class="skel" style="height:96px;border-radius:24px"></div>';
+    }
     var u = myUpcoming();
     if (!u.length) return '<button type="button" class="nxempty" data-act="request"><span class="ico">' + svg(IC.shift) + '</span><span class="t"><b>次のシフトはまだありません</b>確定すると、ここに出ます</span><span class="go" aria-hidden="true">›</span></button>';
     var cards = u.map(function (n, k) { return nextCard(n, k); }).join("");
@@ -3512,6 +3521,7 @@
       appReq("app_push_off", { token: tk || "" }).then(function () { ls(LS_PUSH, null); if (A.boot) A.boot.pushOn = false; renderPushSet(); renderHome(); toast("この端末の通知をやめました"); }).catch(netErr);
     }
     else if (act === "myhist") openMyHistory();
+    else if (act === "shretry") { A.shErr = false; renderHome(); loadShifts(true); }
     else if (act === "hist1") openHistory(true);
     else if (act === "histall") openHistory(false);
     else if (act === "catk") { catRead(); A.catEdit.kind = d.k; renderCats(); }
