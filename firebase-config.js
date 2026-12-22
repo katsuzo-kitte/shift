@@ -6,11 +6,11 @@
 //  空のままなら、通知の機能は出ません（ほかの機能はそのまま使えます）。
 // ===================================================================
 self.FIREBASE_CONFIG = {
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  storageBucket: "",
-  messagingSenderId: "",
-  appId: ""
+  apiKey: "AIzaSyC678op2E6NxD_ZmLC1-yx6r2Ybfjfwzzg",
+  authDomain: "katsuzo-staff.firebaseapp.com",
+  projectId: "katsuzo-staff",
+  storageBucket: "katsuzo-staff.firebasestorage.app",
+  messagingSenderId: "756531676178",
+  appId: "1:756531676178:web:bd2ee0a53eca079ba944cb"
 };
-self.FIREBASE_VAPID_KEY = "";
+self.FIREBASE_VAPID_KEY = "BPt8WVnSC7aMNm834h2fdN_ZlzIxcpHzcFb_DB1VRailZ1kjxZNnM9KyviANxdh42kUu6dntGeOOcLZwFYgePAc";
