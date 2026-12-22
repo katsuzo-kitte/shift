@@ -888,7 +888,9 @@
   .who .avatar { width: 42px; height: 42px; font-size: 16px; }
   .who-label { font-size: 11px; } .who-name { font-size: 16px; }
   .acct-row { margin: 6px 4px 0; }
-.appver { text-align: center; font-size: 12px; color: var(--muted); margin: 26px 0 4px; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.nxwait { display: grid; place-items: center; }
+  .nxwait span { font-size: 13px; color: var(--muted); }
+  .appver { text-align: center; font-size: 12px; color: var(--muted); margin: 26px 0 4px; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
   .sp-ver { position: absolute; bottom: calc(22px + env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; font-size: 11.5px; color: var(--muted); letter-spacing: .04em; }
   .hlogbox { max-height: min(330px, 44vh); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; border: 1px solid var(--line); border-radius: 14px; padding: 4px 12px; background: var(--surface);
  }
@@ -1000,7 +1002,7 @@
 </style>
 </head>
 <body>
-<div id="splash" aria-hidden="true"><img src="icon-192.png" alt="" width="72" height="72"><div class="sp-bar"><i></i></div><p id="spNote" hidden>読み込みに時間がかかっています…</p><span class="sp-ver" id="spVer">ver.1.11</span></div>
+<div id="splash" aria-hidden="true"><img src="icon-192.png" alt="" width="72" height="72"><div class="sp-bar"><i></i></div><p id="spNote" hidden>読み込みに時間がかかっています…</p><span class="sp-ver" id="spVer">ver.1.12</span></div>
 <script>
   // ログイン済みで、前回アプリの画面を使っていた人は、最初からホームの形で待つ（シフト希望の画面を一瞬出さない）
   (function () { try { if (localStorage.getItem("shift-request-session")) document.documentElement.classList.add("boot-wait"); } catch (e) {} })();
@@ -2543,7 +2545,9 @@
     if (!force && A.shifts && Date.now() - A.shiftsAt < 300000) return Promise.resolve(A.shifts);
     if (A.shLoading) return A.shLoading;
     A.shErr = false;
-    A.shLoading = appReq("app_shifts", null, 45000).then(function (res) {
+    // 店のシートを読むので、覚えていないときは時間がかかる：長めに待ち、だめなら1回だけ黙ってやり直す
+    var getSh = function () { return appReq("app_shifts", null, 120000); };
+    A.shLoading = getSh().then(function (res) { return res && res.ok ? res : getSh(); }, function () { return getSh(); }).then(function (res) {
       A.shLoading = null;
       if (!res || !res.ok) { if (!A.shifts) { A.shErr = true; if (!$("viewHome").hidden) renderHome(); } return null; }
       A.shifts = res; A.shiftsAt = Date.now();
@@ -2624,7 +2628,7 @@
   }
   // ===== 画面の明るさ（この端末に保存） =====
   // ===== バージョン（直したら数字を上げる）=====
-  var APP_VERSION = "1.11";
+  var APP_VERSION = "1.12";
   try { document.getElementById("spVer").textContent = "ver." + APP_VERSION; } catch (e) {}
   var LS_THEME = "shift-app-theme";
   // 何も選んでいなければライト。「自動」を選んだときだけスマホの設定に合わせる
@@ -2856,7 +2860,7 @@
       // 読みこめなかったら、ずっと待たせずに「もう一度」を出す
       if (A.shErr) return '<button type="button" class="nxempty" data-act="shretry"><span class="ico">' + svg(IC.shift) + '</span><span class="t"><b>シフトを読みこめませんでした</b>押すと、もう一度読みこみます</span><span class="go" aria-hidden="true">↻</span></button>';
       if (!A.shLoading) setTimeout(function () { loadShifts(); }, 0);
-      return '<div class="skel" style="height:96px;border-radius:24px"></div>';
+      return '<div class="skel nxwait" style="height:96px;border-radius:24px"><span>シフトを読みこんでいます…</span></div>';
     }
     var u = myUpcoming();
     if (!u.length) return '<button type="button" class="nxempty" data-act="request"><span class="ico">' + svg(IC.shift) + '</span><span class="t"><b>次のシフトはまだありません</b>確定すると、ここに出ます</span><span class="go" aria-hidden="true">›</span></button>';
